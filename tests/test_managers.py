@@ -327,3 +327,27 @@ class PostDuplicateSkipTestCase(TestCase):
         Post.objects.create_from(entry_data, feed2)
 
         self.assertEqual(Post.objects.count(), 1)
+
+
+class AuthorForFeedTestCase(TestCase):
+    """Regression tests for Author.objects.for_feed(), used by {% authors_for_feed %}."""
+
+    def setUp(self):
+        self.feed = FeedFactory()
+
+    def test_for_feed_returns_only_authors_of_that_feed(self):
+        author = AuthorFactory()
+        other_author = AuthorFactory()
+        PostFactory(feed=self.feed, authors=[author])
+        PostFactory(authors=[other_author])  # post in a different feed
+
+        self.assertQuerySetEqual(Author.objects.for_feed(self.feed), [author])
+
+    def test_for_feed_deduplicates_authors_with_multiple_posts(self):
+        author = AuthorFactory()
+        PostFactory.create_batch(size=3, feed=self.feed, authors=[author])
+
+        self.assertQuerySetEqual(Author.objects.for_feed(self.feed), [author])
+
+    def test_for_feed_without_posts_is_empty(self):
+        self.assertQuerySetEqual(Author.objects.for_feed(self.feed), [])
