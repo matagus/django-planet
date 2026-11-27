@@ -67,6 +67,50 @@ class PostListPartialTest(TestCase):
                 self.assertTemplateUsed(response, "planet/posts/blocks/post_list.html", count=1)
 
 
+class PaginationTemplateTest(TestCase):
+    """planet ships a Bootstrap-styled override of pagination/pagination.html."""
+
+    def setUp(self):
+        # 12 posts overflow the 10-per-page limit, so the list is paginated.
+        self.feed = FeedWithPostsFactory(posts__size=12)
+
+    def test_post_list_renders_bootstrap_pagination(self):
+        response = self.client.get("/posts/")
+
+        self.assertTemplateUsed(response, "pagination/pagination.html", count=1)
+        # html=True compares structure: attribute order and whitespace don't matter.
+        self.assertContains(response, '<ul class="pagination pagination-sm justify-content-center flex-wrap">')
+        self.assertInHTML(
+            '<li class="page-item active" aria-current="page">'
+            '<span class="page-link bg-success border-success">1</span></li>',
+            response.content.decode(),
+            count=1,
+        )
+        self.assertContains(response, '<a class="page-link text-success" href="?page=2">2</a>', html=True)
+
+    def test_current_page_is_active_and_links_to_previous_page(self):
+        response = self.client.get("/posts/?page=2")
+
+        self.assertInHTML(
+            '<li class="page-item active" aria-current="page">'
+            '<span class="page-link bg-success border-success">2</span></li>',
+            response.content.decode(),
+            count=1,
+        )
+        self.assertContains(response, '<a class="page-link text-success" href="?page=1">1</a>', html=True)
+
+
+class NoPaginationTestCase(TestCase):
+    """A single page of results renders no pagination nav at all."""
+
+    def test_single_page_renders_no_pagination_nav(self):
+        FeedWithPostsFactory(posts__size=2)
+
+        response = self.client.get("/posts/")
+
+        self.assertNotContains(response, '<ul class="pagination')
+
+
 class BlogBreadcrumbPartialTest(TestCase):
     """planet/blocks/breadcrumb_blog.html is shared by the feed and post detail views."""
 
