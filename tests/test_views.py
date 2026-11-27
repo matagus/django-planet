@@ -1,134 +1,116 @@
 from django.test import TestCase
+from django.utils import timezone
 
-from .factories import BlogFactory, FeedFactory, PostFactory, AuthorFactory
+from .factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
 
 
 class BlogViewsTest(TestCase):
-
     def setUp(self):
-        self.blog = BlogFactory.create(title="Blog-1")
-        self.feed = FeedFactory.create(title="Feed-1", blog=self.blog)
+        self.blog = BlogFactory(title="Blog-1")
+        self.feed = FeedFactory(title="Feed-1", blog=self.blog, last_checked=timezone.now())
 
     def test_list(self):
         response = self.client.get("/blogs/")
         self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "planet/blogs/list.html")
+        self.assertQuerySetEqual(response.context["blogs_list"], [self.blog])
 
     def test_detail(self):
-        response = self.client.get("/blogs/1/")
-        self.assertEqual(response.status_code, 301)
-
-        response = self.client.get("/blogs/1/blog-1/")
+        url = self.blog.get_absolute_url()
+        response = self.client.get(url.rsplit("/", 2)[0] + "/")  # pk-only URL redirects to the canonical one
+        self.assertRedirects(response, url, status_code=301)
+        response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-
-        response = self.client.get("/blogs/2/other-blog/")
-        self.assertEqual(response.status_code, 404)
-
-    def tearDown(self):
-        self.blog.delete()
-        self.feed.delete()
+        self.assertTemplateUsed(response, "planet/blogs/detail.html")
+        self.assertEqual(response.context["blog"], self.blog)
+        self.assertQuerySetEqual(response.context["posts"], [])
+        response = self.client.get("/blogs/99999/wrong-slug/")  # nonexistent pk
+        self.assertContains(response, "Not Found", status_code=404)
 
 
 class FeedViewsTest(TestCase):
-
     def setUp(self):
-        self.feed = FeedFactory.create(title="Feed-1")
-
-        self.post = PostFactory.create(feed=self.feed)
-        self.post.tags = "tag1, tag2"
+        self.feed = FeedWithPostsFactory(title="Feed-1", posts__size=1, last_checked=timezone.now())
 
     def test_list(self):
         response = self.client.get("/feeds/")
         self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "planet/feeds/list.html")
+        self.assertQuerySetEqual(response.context["feeds_list"], [self.feed])
 
     def test_detail(self):
-        response = self.client.get("/feeds/1/")
-        self.assertEqual(response.status_code, 301)
-
-        response = self.client.get("/feeds/1/feed-1/")
+        url = self.feed.get_absolute_url()
+        response = self.client.get(url.rsplit("/", 2)[0] + "/")
+        self.assertRedirects(response, url, status_code=301)
+        response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-
-        response = self.client.get("/feeds/2/other-feed/")
-        self.assertEqual(response.status_code, 404)
-
-    def tearDown(self):
-        self.feed.delete()
-        self.post.delete()
+        self.assertTemplateUsed(response, "planet/feeds/detail.html")
+        self.assertEqual(response.context["feed"], self.feed)
+        self.assertQuerySetEqual(response.context["posts"], list(self.feed.post_set.all()))
+        response = self.client.get("/feeds/99999/wrong-slug/")  # nonexistent pk
+        self.assertContains(response, "Not Found", status_code=404)
 
 
 class PostViewsTest(TestCase):
-
     def setUp(self):
-        self.feed = FeedFactory.create(title="Feed-1")
-        self.post = PostFactory.create(feed=self.feed)
+        self.post = PostFactory(title="Post-1")
 
     def test_list(self):
         response = self.client.get("/posts/")
         self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "planet/posts/list.html")
+        self.assertQuerySetEqual(response.context["posts"], [self.post])
 
     def test_detail(self):
-        response = self.client.get("/posts/1/")
-        self.assertEqual(response.status_code, 301)
-
-        response = self.client.get("/posts/1/post-1/")
+        url = self.post.get_absolute_url()
+        response = self.client.get(url.rsplit("/", 2)[0] + "/")
+        self.assertRedirects(response, url, status_code=301)
+        response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-
-        response = self.client.get("/posts/2/other-post/")
-        self.assertEqual(response.status_code, 404)
-
-    def tearDown(self):
-        self.post.delete()
-        self.feed.delete()
+        self.assertTemplateUsed(response, "planet/posts/detail.html")
+        self.assertEqual(response.context["post"], self.post)
+        response = self.client.get("/posts/99999/wrong-slug/")  # nonexistent pk
+        self.assertContains(response, "Not Found", status_code=404)
 
 
 class AuthorViewsTest(TestCase):
-
     def setUp(self):
-        self.feed = FeedFactory.create(title="Feed-1")
-        self.author = AuthorFactory.create(name="Author-1")
-        self.post_list = PostFactory.create_batch(size=3, feed=self.feed, authors=[self.author])
-
-        post = self.post_list[0]
-        post.tags = "tag1, tag2"
+        self.author = AuthorFactory(name="Author-1")
+        self.feed = FeedWithPostsFactory(posts__authors=[self.author])
 
     def test_list(self):
         response = self.client.get("/authors/")
         self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "planet/authors/list.html")
+        self.assertQuerySetEqual(response.context["authors_list"], [self.author])
 
     def test_detail(self):
-        response = self.client.get("/authors/1/")
-        self.assertEqual(response.status_code, 301)
-
-        response = self.client.get("/authors/1/author-1/")
+        url = self.author.get_absolute_url()
+        response = self.client.get(url.rsplit("/", 2)[0] + "/")
+        self.assertRedirects(response, url, status_code=301)
+        response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-
-        response = self.client.get("/authors/2/other-author/")
-        self.assertEqual(response.status_code, 404)
-
-    def tearDown(self):
-        self.author.delete()
-        self.feed.delete()
+        self.assertTemplateUsed(response, "planet/authors/detail.html")
+        self.assertEqual(response.context["author"], self.author)
+        self.assertQuerySetEqual(response.context["posts"], list(self.feed.post_set.all()))
+        response = self.client.get("/authors/99999/wrong-slug/")  # nonexistent pk
+        self.assertContains(response, "Not Found", status_code=404)
 
 
 class IndexViewTest(TestCase):
-
     def setUp(self):
-        self.feed = FeedFactory.create(title="Feed-1")
-        self.post = PostFactory.create(feed=self.feed)
+        self.feed = FeedWithPostsFactory(posts__size=1)
 
     def test_index(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-
-    def tearDown(self):
-        self.post.delete()
-        self.feed.delete()
+        self.assertTemplateUsed(response, "planet/posts/list.html")
+        self.assertQuerySetEqual(response.context["posts"], list(self.feed.post_set.all()))
 
 
 class SearchViewTest(TestCase):
-
     def setUp(self):
-        self.feed = FeedFactory.create(title="Feed-1")
-        self.post_list = PostFactory.create_batch(size=5, feed=self.feed)
+        self.feed = FeedWithPostsFactory(posts__size=5)
 
     def test_invalid_search(self):
         response = self.client.get("/search/")
@@ -148,15 +130,10 @@ class SearchViewTest(TestCase):
 
     def test_navbar_form_preserves_query_and_selection_after_search(self):
         response = self.client.get("/search/?q=Adam&w=authors")
-        self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'value="Adam"')
         self.assertContains(response, '<option value="authors" selected>')
 
     def test_navbar_form_is_empty_on_non_search_page(self):
         response = self.client.get("/posts/")
-        self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'name="q" value=""')
         self.assertNotContains(response, "selected>")
-
-    def tearDown(self):
-        self.feed.delete()
