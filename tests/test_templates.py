@@ -1,7 +1,7 @@
 from django.template import RequestContext, Template
 from django.test import RequestFactory, TestCase
 
-from .factories import AuthorFactory, FeedWithPostsFactory, PostAuthorDataFactory, PostFactory
+from .factories import AuthorFactory, FeedFactory, FeedWithPostsFactory, PostAuthorDataFactory, PostFactory
 
 
 class PostListPartialTest(TestCase):
@@ -65,3 +65,36 @@ class PostListPartialTest(TestCase):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertTemplateUsed(response, "planet/posts/blocks/post_list.html", count=1)
+
+
+class BlogBreadcrumbPartialTest(TestCase):
+    """planet/blocks/breadcrumb_blog.html is shared by the feed and post detail views."""
+
+    def assert_breadcrumb(self, response, blog):
+        self.assertTemplateUsed(response, "planet/blocks/breadcrumb_blog.html", count=1)
+        # Titles must be the link text of anchors pointing at the right URLs.
+        content = response.content.decode()
+        self.assertInHTML('<a class="text-success" href="/blogs/">Blogs</a>', content)
+        self.assertInHTML(f'<a class="text-success" href="{blog.get_absolute_url()}">{blog.title}</a>', content)
+
+    def test_feed_detail_links_to_blogs_list_and_owning_blog(self):
+        feed = FeedFactory()
+
+        response = self.client.get(feed.get_absolute_url())
+
+        self.assert_breadcrumb(response, feed.blog)
+
+    def test_post_detail_links_to_blogs_list_and_owning_blog(self):
+        post = PostFactory()
+
+        response = self.client.get(post.get_absolute_url())
+
+        self.assert_breadcrumb(response, post.feed.blog)
+
+    def test_list_views_do_not_render_the_breadcrumb(self):
+        FeedFactory()
+
+        for url in ("/blogs/", "/feeds/", "/posts/"):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertTemplateNotUsed(response, "planet/blocks/breadcrumb_blog.html")
