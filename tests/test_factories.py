@@ -21,3 +21,9 @@ class FeedWithPostsFactoryTest(TestCase):
         feed = FeedWithPostsFactory(posts__size=2, posts__authors=[author])
 
         self.assertEqual(Post.objects.for_feed(feed).for_author(author).count(), 2)
+
+    def test_build_strategy_creates_no_rows(self):
+        feed = FeedWithPostsFactory.build()
+
+        self.assertIsNone(feed.pk)
+        self.assertEqual(Post.objects.count(), 0)

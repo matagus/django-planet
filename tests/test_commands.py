@@ -217,3 +217,34 @@ class AddFeedCommandTestCase(TestCase):
             call_command("planet_add_feed", "https://example.com/feed.xml")
 
         self.assertEqual(Post.objects.count(), 1)
+
+    def test_add_feed_skips_entries_without_url_and_creates_the_rest(self):
+        """Entries with no link are skipped (create_with_authors returns None); valid ones are created."""
+        feed_data = _make_feed_data()
+        feed_data.entries = [
+            {"link": "", "title": "No URL entry", "authors": []},
+            {"link": "https://example.com/valid", "title": "Valid Post", "authors": []},
+        ]
+
+        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+            call_command("planet_add_feed", "https://example.com/feed.xml")
+
+        self.assertEqual(Post.objects.count(), 1)
+        self.assertTrue(Post.objects.filter(url="https://example.com/valid").exists())
+
+    def test_add_feed_fetches_original_content_when_enabled(self):
+        """With FETCH_ORIGINAL_CONTENT enabled, planet_add_feed archives content for the new posts."""
+        feed_data = _make_feed_data()
+        feed_data.entries = [{"link": "https://example.com/new", "title": "New Post", "authors": []}]
+        patched_config = {"FETCH_ORIGINAL_CONTENT": True, "FETCH_CONTENT_DELAY": 0}
+
+        with (
+            patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data),
+            patch("planet.management.commands.planet_add_feed.PLANET_CONFIG", patched_config),
+            patch("planet.managers.PLANET_CONFIG", patched_config),
+            patch("planet.models.fetch_post_content", return_value="<p>archived</p>") as mock_fetch,
+        ):
+            call_command("planet_add_feed", "https://example.com/feed.xml")
+
+        mock_fetch.assert_called_once_with("https://example.com/new")
+        self.assertEqual(Post.objects.get().original_content, "<p>archived</p>")
