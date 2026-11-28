@@ -1,5 +1,6 @@
 import logging
 import time
+import warnings
 from urllib.parse import urlparse
 
 from django.apps import apps
@@ -107,6 +108,18 @@ class PostQuerySet(models.QuerySet):
         return self.select_related("feed", "feed__blog").prefetch_related("authors")
 
     def get_by_url(self, url):
+        """Look a post up by its URL.
+
+        .. deprecated:: 1.3
+            Use ``Post.objects.filter(guid=md5_hash(url))`` instead.
+            Will be removed in django-planet 1.4.
+        """
+        warnings.warn(
+            "Post.objects.get_by_url() is deprecated and will be removed in django-planet 1.4; "
+            "use Post.objects.filter(guid=md5_hash(url)) instead (see planet.utils.md5_hash).",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         guid = md5_hash(url)
         return self.get(guid=guid)
 
