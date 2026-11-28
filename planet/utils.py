@@ -17,13 +17,11 @@ logger = logging.getLogger(__name__)
 def parse_feed(url, etag=None, modified=None):
     kwargs = dict(agent=PLANET_CONFIG["USER_AGENT"])
 
-    if etag is None:
-        if modified is None:
-            pass
-        else:
-            kwargs["modified"] = modified
-    else:
+    # An etag takes precedence over modified: feedparser would send both conditional headers otherwise.
+    if etag is not None:
         kwargs["etag"] = etag
+    elif modified is not None:
+        kwargs["modified"] = modified
 
     logger.debug("Fetching feed: %s (etag=%s)", url, etag)
     result = feedparser.parse(url, **kwargs)

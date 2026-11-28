@@ -37,6 +37,15 @@ class ParseFeedTest(TestCase):
         self.assertNotIn("etag", kwargs)
 
     @patch("planet.utils.feedparser.parse")
+    def test_etag_takes_precedence_over_modified(self, mock_parse):
+        """When both validators are known, only the etag is sent as a conditional header."""
+        mock_parse.return_value = self._make_result()
+        parse_feed("https://example.com/feed.xml", etag="abc123", modified="Mon, 01 Jan 2024 00:00:00 GMT")
+        _, kwargs = mock_parse.call_args
+        self.assertEqual(kwargs["etag"], "abc123")
+        self.assertNotIn("modified", kwargs)
+
+    @patch("planet.utils.feedparser.parse")
     def test_returns_parsed_result(self, mock_parse):
         result = self._make_result()
         mock_parse.return_value = result
