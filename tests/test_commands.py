@@ -143,14 +143,63 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         with (
             patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data),
             patch("planet.management.commands.planet_update_all_feeds.PLANET_CONFIG", patched_config),
-            patch(
-                "planet.management.commands.planet_update_all_feeds.fetch_post_content",
-                return_value="<p>content</p>",
-            ) as mock_fetch,
+            patch("planet.managers.PLANET_CONFIG", patched_config),
+            patch("planet.models.fetch_post_content", return_value="<p>content</p>") as mock_fetch,
         ):
             call_command("planet_update_all_feeds")
 
         self.assertEqual(mock_fetch.call_count, Post.objects.count())
+        self.assertEqual(Post.objects.filter(original_content="<p>content</p>").count(), Post.objects.count())
+
+
+class UpdateAllFeedsRetryArchivingTest(TestCase):
+    def setUp(self):
+        self.feed = FeedFactory(last_checked=timezone.now())
+        self.post = PostFactory(
+            feed=self.feed, url="https://example.com/known", guid=md5_hash("https://example.com/known")
+        )
+        self.feed_data = _make_feed_data()
+        self.feed_data.entries = [{"link": self.post.url, "title": "Known post", "authors": []}]
+        self.patched_config = {"FETCH_ORIGINAL_CONTENT": True, "FETCH_CONTENT_DELAY": 0}
+
+    def test_retries_posts_missing_original_content_even_without_new_posts(self):
+        with (
+            patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=self.feed_data),
+            patch("planet.management.commands.planet_update_all_feeds.PLANET_CONFIG", self.patched_config),
+            patch("planet.models.fetch_post_content", return_value="<p>retried</p>") as mock_fetch,
+        ):
+            call_command("planet_update_all_feeds")
+
+        mock_fetch.assert_called_once_with(self.post.url)
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.original_content, "<p>retried</p>")
+
+
+class FetchPostContentCommandTest(TestCase):
+    def test_backfills_only_posts_missing_original_content(self):
+        missing = PostFactory.create_batch(size=2)
+        already_fetched = PostFactory(original_content="<p>kept</p>")
+
+        with patch("planet.models.fetch_post_content", return_value="<p>new</p>") as mock_fetch:
+            call_command("planet_fetch_post_content")
+
+        self.assertEqual(mock_fetch.call_count, 2)
+        for post in missing:
+            post.refresh_from_db()
+            self.assertEqual(post.original_content, "<p>new</p>")
+        already_fetched.refresh_from_db()
+        self.assertEqual(already_fetched.original_content, "<p>kept</p>")
+
+    def test_feed_and_limit_options_narrow_the_queryset(self):
+        feed = FeedFactory()
+        PostFactory.create_batch(size=3, feed=feed)
+        PostFactory()  # another feed's post
+
+        with patch("planet.models.fetch_post_content", return_value="x") as mock_fetch:
+            call_command("planet_fetch_post_content", feed=feed.pk, limit=2)
+
+        self.assertEqual(mock_fetch.call_count, 2)
+        self.assertEqual(Post.objects.for_feed(feed).filter(original_content="x").count(), 2)
 
 
 class AddFeedCommandTestCase(TestCase):
@@ -168,3 +217,34 @@ class AddFeedCommandTestCase(TestCase):
             call_command("planet_add_feed", "https://example.com/feed.xml")
 
         self.assertEqual(Post.objects.count(), 1)
+
+    def test_add_feed_skips_entries_without_url_and_creates_the_rest(self):
+        """Entries with no link are skipped (create_with_authors returns None); valid ones are created."""
+        feed_data = _make_feed_data()
+        feed_data.entries = [
+            {"link": "", "title": "No URL entry", "authors": []},
+            {"link": "https://example.com/valid", "title": "Valid Post", "authors": []},
+        ]
+
+        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+            call_command("planet_add_feed", "https://example.com/feed.xml")
+
+        self.assertEqual(Post.objects.count(), 1)
+        self.assertTrue(Post.objects.filter(url="https://example.com/valid").exists())
+
+    def test_add_feed_fetches_original_content_when_enabled(self):
+        """With FETCH_ORIGINAL_CONTENT enabled, planet_add_feed archives content for the new posts."""
+        feed_data = _make_feed_data()
+        feed_data.entries = [{"link": "https://example.com/new", "title": "New Post", "authors": []}]
+        patched_config = {"FETCH_ORIGINAL_CONTENT": True, "FETCH_CONTENT_DELAY": 0}
+
+        with (
+            patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data),
+            patch("planet.management.commands.planet_add_feed.PLANET_CONFIG", patched_config),
+            patch("planet.managers.PLANET_CONFIG", patched_config),
+            patch("planet.models.fetch_post_content", return_value="<p>archived</p>") as mock_fetch,
+        ):
+            call_command("planet_add_feed", "https://example.com/feed.xml")
+
+        mock_fetch.assert_called_once_with("https://example.com/new")
+        self.assertEqual(Post.objects.get().original_content, "<p>archived</p>")
