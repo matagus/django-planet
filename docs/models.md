@@ -76,7 +76,7 @@ available both on `Model.objects` and when chaining.
 - `for_author(author)` — Posts by the given author
 - `search(query)` — Filter by title (case-insensitive contains)
 - `with_relations()` — Select/prefetch related Feed, Blog, and Authors
-- `get_by_url(url)` — Look a post up by the hash of its URL
+- `get_by_url(url)` — Look a post up by the hash of its URL. **Deprecated since 1.3, will be removed in 1.4**: use `Post.objects.filter(guid=md5_hash(url))` instead (`md5_hash` lives in `planet.utils`).
 - `fetch_original_content()` — Fetch and store original content for every post in the queryset, sleeping `FETCH_CONTENT_DELAY` between requests; returns the number processed
 - `create_from(entry_data, feed)` — Create a post from a parsed entry, skipping duplicate URLs
 - `create_authors_for_post(post, authors_data)` — Link an author set to a post, creating missing authors

@@ -1,3 +1,4 @@
+import warnings
 from unittest.mock import MagicMock, PropertyMock, patch
 from urllib.parse import urlparse
 
@@ -297,6 +298,31 @@ class StubCreationTestCase(TestCase):
         blog, _ = Blog.objects.get_or_create_stub(url)
         Feed.objects.create_stub(url, blog)
         feed = Feed.objects.get_by_url(url)
+        self.assertEqual(feed.url, url)
+
+
+class PostGetByUrlDeprecationTestCase(TestCase):
+    """Post.objects.get_by_url() is deprecated (removal planned for 1.4) but must keep working."""
+
+    def test_get_by_url_emits_deprecation_warning(self):
+        url = "https://example.com/some-post"
+        post = PostFactory(url=url, guid=md5_hash(url))
+
+        with self.assertWarns(DeprecationWarning):
+            found = Post.objects.get_by_url(url)
+
+        self.assertEqual(found.pk, post.pk)
+
+    def test_feed_get_by_url_does_not_warn(self):
+        """Only the Post manager method is deprecated; Feed's stays supported."""
+        url = "https://example.com/feed.xml"
+        blog, _ = Blog.objects.get_or_create_stub(url)
+        Feed.objects.create_stub(url, blog)
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            feed = Feed.objects.get_by_url(url)
+
         self.assertEqual(feed.url, url)
 
 
