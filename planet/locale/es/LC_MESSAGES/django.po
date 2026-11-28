@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 13:54+0000\n"
+"POT-Creation-Date: 2026-11-28 23:16+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -68,7 +68,7 @@ msgstr "Autores"
 #: admin.py:134 admin.py:153 forms.py:10 models.py:99 templates/base.html:35
 #: templates/planet/feeds/detail.html:16 templates/planet/feeds/list.html:4
 #: templates/planet/feeds/list.html:13 templates/planet/feeds/list.html:17
-#: templatetags/planet_tags.py:62
+#: templatetags/planet_tags.py:61
 msgid "Feeds"
 msgstr "Feeds"
 
@@ -445,14 +445,14 @@ msgstr ""
 msgid "What's new in Django community blogs?"
 msgstr ""
 
-#: templatetags/planet_tags.py:57
+#: templatetags/planet_tags.py:56
 msgid "Authors for this feed"
 msgstr "Autores de este feed"
 
-#: templatetags/planet_tags.py:68
+#: templatetags/planet_tags.py:67
 msgid "Recent Posts"
 msgstr ""
 
-#: templatetags/planet_tags.py:74
+#: templatetags/planet_tags.py:73
 msgid "Recently Added Blogs"
 msgstr ""

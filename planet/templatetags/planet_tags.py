@@ -15,10 +15,9 @@ def get_first_paragraph(body):
     if body is None:
         return ""
 
-    cleaned_text = strip_tags(body)
-    cleaned_text = re.sub("\\s+", " ", cleaned_text)
-    split = [t for t in cleaned_text.split(".") if len(t) > 80]
-    return split and split[0] or cleaned_text[:80]
+    cleaned_text = re.sub("\\s+", " ", strip_tags(body))
+    long_sentences = [sentence for sentence in cleaned_text.split(".") if len(sentence) > 80]
+    return long_sentences[0] if long_sentences else cleaned_text[:80]
 
 
 @register.simple_tag

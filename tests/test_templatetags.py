@@ -99,6 +99,42 @@ class SidebarNavTagsTest(TestCase):
         self.assertIn("&lt;script&gt;", out)
 
 
+class GetFirstParagraphTagTest(TestCase):
+    """{% get_first_paragraph %} builds the meta description on the post detail page."""
+
+    def render_tag(self, body):
+        source = "{% load planet_tags %}{% get_first_paragraph body as excerpt %}{{ excerpt }}"
+        return Template(source).render(Context({"body": body}))
+
+    def test_none_body_renders_empty_string(self):
+        self.assertEqual(self.render_tag(None), "")
+
+    def test_short_body_is_returned_as_is(self):
+        body = "A short intro."
+
+        self.assertEqual(self.render_tag(body), body)
+
+    def test_long_first_sentence_is_preferred(self):
+        first = "word " * 20  # 100 chars, over the 80-char threshold
+        body = f"{first.strip()}. Second sentence."
+
+        self.assertEqual(self.render_tag(body), first.strip())
+
+    def test_short_sentences_fall_back_to_truncated_text(self):
+        body = "One. Two. Three."
+
+        self.assertEqual(self.render_tag(body), body[:80])
+
+    def test_markup_is_stripped_and_whitespace_collapsed(self):
+        body = "<p>Hello&nbsp;world</p>\n\t   <b>again</b>"
+
+        out = self.render_tag(body)
+
+        self.assertNotIn("<", out)
+        self.assertNotIn("\n", out)
+        self.assertNotIn("  ", out)
+
+
 class AttrTagTest(TestCase):
     def test_resolves_attribute_by_name(self):
         obj = type("X", (), {"title": "T"})()
