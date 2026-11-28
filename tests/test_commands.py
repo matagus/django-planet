@@ -105,6 +105,43 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
 
         self.assertEqual(Post.objects.count(), 0)
 
+    def test_entry_whose_url_already_exists_is_skipped(self):
+        """A URL already imported under another feed must not be duplicated or raise."""
+        existing_url = "https://example.com/already-imported"
+        feed = FeedFactory(last_checked=timezone.now())
+        # Only this feed is active, so the run visits it alone.
+        existing_feed = FeedFactory(is_active=False)
+        PostFactory(feed=existing_feed, url=existing_url, guid=md5_hash(existing_url))
+        feed_data = _make_feed_data()
+        feed_data.entries = [{"link": existing_url, "title": "Duplicate Post", "authors": []}]
+
+        with patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data):
+            call_command("planet_update_all_feeds")
+
+        self.assertEqual(Post.objects.count(), 1)
+        self.assertEqual(Post.objects.get().feed, existing_feed)
+
+    def test_skipped_entries_do_not_stop_the_valid_ones(self):
+        """Entries without a URL and already-known URLs are skipped; the rest are still created."""
+        existing_url = "https://example.com/already-imported"
+        feed = FeedFactory(last_checked=timezone.now())
+        # Only this feed is active, so the run visits it alone.
+        PostFactory(feed=FeedFactory(is_active=False), url=existing_url, guid=md5_hash(existing_url))
+        feed_data = _make_feed_data()
+        feed_data.entries = [
+            {"link": "", "title": "No URL entry", "authors": []},
+            {"link": existing_url, "title": "Duplicate Post", "authors": []},
+            {"link": "https://example.com/valid", "title": "Valid Post", "authors": []},
+        ]
+
+        with patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data):
+            call_command("planet_update_all_feeds")
+
+        self.assertEqual(Post.objects.for_feed(feed).count(), 1)
+        self.assertTrue(Post.objects.filter(url="https://example.com/valid").exists())
+        feed.refresh_from_db()
+        self.assertIsNotNone(feed.last_checked)
+
     def test_add_feed_already_exists_logs_warning_no_exception(self):
         """planet_add_feed should report 'already exists' (no IntegrityError) when re-run on an existing feed."""
         url = "https://fly.io/django-beats/feed.xml"
