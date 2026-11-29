@@ -1,5 +1,5 @@
 """
-URL configuration for example_project project.
+URL configuration for the django-planet test suite.
 """
 
 from django.contrib import admin

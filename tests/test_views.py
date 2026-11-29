@@ -114,19 +114,35 @@ class SearchViewTest(TestCase):
 
     def test_invalid_search(self):
         response = self.client.get("/search/")
-        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, "/posts/", fetch_redirect_response=False)
+
+    def test_invalid_choice_redirects_to_post_list(self):
+        response = self.client.get("/search/?q=go&w=bogus")
+        self.assertRedirects(response, "/posts/", fetch_redirect_response=False)
 
     def test_post_search(self):
-        response = self.client.get("/search/?search=go&q=post&w=posts")
+        matching = PostFactory(feed=self.feed, title="Django rocks")
+        response = self.client.get("/search/?q=Django&w=posts")
         self.assertEqual(response.status_code, 200)
+        self.assertQuerySetEqual(response.context["posts"], [matching])
 
     def test_author_search(self):
-        response = self.client.get("/search/?search=go&q=author&w=authors")
+        author = AuthorFactory(name="Ada Lovelace")
+        PostFactory(feed=self.feed, authors=[author])
+        AuthorFactory(name="Grace Hopper")
+        response = self.client.get("/search/?q=Ada&w=authors")
         self.assertEqual(response.status_code, 200)
+        self.assertQuerySetEqual(response.context["authors_list"], [author])
 
     def test_feed_search(self):
-        response = self.client.get("/search/?search=go&q=feed&w=feeds")
+        response = self.client.get(f"/search/?q={self.feed.title}&w=feeds")
         self.assertEqual(response.status_code, 200)
+        self.assertQuerySetEqual(response.context["feeds_list"], [self.feed])
+
+    def test_blog_search(self):
+        response = self.client.get(f"/search/?q={self.feed.blog.title}&w=blogs")
+        self.assertEqual(response.status_code, 200)
+        self.assertQuerySetEqual(response.context["blogs_list"], [self.feed.blog])
 
     def test_navbar_form_preserves_query_and_selection_after_search(self):
         response = self.client.get("/search/?q=Adam&w=authors")

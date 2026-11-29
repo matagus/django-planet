@@ -34,7 +34,7 @@ class AuthorFactory(DjangoModelFactory):
         model = Author
 
     name = factory.Sequence(lambda n: f"Author #{n}")
-    email = factory.LazyAttribute(lambda obj: f"{obj.name}@gmail.com")
+    email = factory.Sequence(lambda n: f"author{n}@example.com")
 
 
 class PostFactory(DjangoModelFactory):
@@ -44,7 +44,7 @@ class PostFactory(DjangoModelFactory):
 
     title = factory.Sequence(lambda n: f"Post Title #{n}")
     feed = factory.SubFactory(FeedFactory)
-    url = factory.LazyAttribute(lambda obj: f"post-{obj.feed.blog.url}.html")
+    url = factory.Sequence(lambda n: f"https://example.com/posts/{n}.html")
     guid = factory.Sequence(lambda n: f"GUID-{n}")
     content = FuzzyText(length=200)
     date_published = FuzzyDateTime(timezone.now())
