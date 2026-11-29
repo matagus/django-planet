@@ -129,3 +129,72 @@ jobs:
         uses: codecov/codecov-action@v7
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+  test-databases:
+    # Run the suite once on PostgreSQL and once on MySQL with the newest
+    # supported Python + Django combo, to catch backend-specific schema bugs
+    # (see issues #8 and #14) that SQLite never surfaces.
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [postgresql, mysql]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: planet
+          POSTGRES_USER: planet
+          POSTGRES_PASSWORD: planet
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U planet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: planet
+          MYSQL_USER: planet
+          MYSQL_PASSWORD: planet
+          MYSQL_ROOT_PASSWORD: planet
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uplanet -pplanet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install system build dependencies
+        # libxml2/libxslt for lxml (no cp315 wheels yet); MySQL client libs
+        # for mysqlclient.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-dev libxslt1-dev default-libmysqlclient-dev build-essential pkg-config
+      - name: Install dependencies
+        run: python -m pip install --upgrade hatch
+      - name: Install database driver into the test environment
+        run: |
+          if [ "${{ matrix.database }}" = "postgresql" ]; then
+            hatch run test.py3.15-6.1:python -m pip install "psycopg[binary]"
+          else
+            hatch run test.py3.15-6.1:python -m pip install mysqlclient
+          fi
+      - name: Run tests on ${{ matrix.database }}
+        env:
+          DB_ENGINE: ${{ matrix.database }}
+          DB_NAME: planet
+          DB_USER: planet
+          DB_PASSWORD: planet
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ matrix.database == 'postgresql' && '5432' || '3306' }}
+        run: hatch run test.py3.15-6.1:test
