@@ -14,6 +14,7 @@ Requires gettext (xgettext/msgmerge) on PATH. Restores the original ``.po`` file
 even when the check fails.
 """
 
+import os
 import re
 import subprocess
 import sys
@@ -46,9 +47,14 @@ def main():
     try:
         for po in po_files:
             locale = po.relative_to(LOCALE_DIR).parts[0]
+            # cwd is planet/ so makemessages finds locale/; the repo root must stay
+            # importable for --settings=tests.settings when run outside hatch envs.
+            env = dict(os.environ)
+            env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(ROOT), env.get("PYTHONPATH", "")]))
             result = subprocess.run(
                 ["django-admin", "makemessages", "-l", locale, "--settings=tests.settings"],
                 cwd=ROOT / "planet",
+                env=env,
                 capture_output=True,
                 text=True,
             )
