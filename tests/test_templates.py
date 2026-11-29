@@ -1,5 +1,6 @@
 from django.template import RequestContext, Template
 from django.test import RequestFactory, TestCase, override_settings
+from django.urls import reverse
 
 from .factories import AuthorFactory, FeedFactory, FeedWithPostsFactory, PostAuthorDataFactory, PostFactory
 
@@ -45,7 +46,7 @@ class PostListPartialTest(TestCase):
     def test_views_paginate_through_the_shared_partial(self):
         FeedWithPostsFactory(posts__size=12)
 
-        response = self.client.get("/posts/")
+        response = self.client.get(reverse("planet:post-list"))
 
         self.assertTemplateUsed(response, "planet/posts/blocks/post_list.html", count=1)
         self.assertContains(response, "[Archived Version]", count=10)  # 10 per page
@@ -57,7 +58,7 @@ class PostListPartialTest(TestCase):
         PostAuthorDataFactory(post=feed.post_set.get(), author=author)
 
         for url in (
-            "/posts/",
+            reverse("planet:post-list"),
             feed.blog.get_absolute_url(),
             feed.get_absolute_url(),
             author.get_absolute_url(),
@@ -75,7 +76,7 @@ class PaginationTemplateTest(TestCase):
         self.feed = FeedWithPostsFactory(posts__size=12)
 
     def test_post_list_renders_bootstrap_pagination(self):
-        response = self.client.get("/posts/")
+        response = self.client.get(reverse("planet:post-list"))
 
         self.assertTemplateUsed(response, "pagination/pagination.html", count=1)
         # html=True compares structure: attribute order and whitespace don't matter.
@@ -89,7 +90,7 @@ class PaginationTemplateTest(TestCase):
         self.assertContains(response, '<a class="page-link text-success" href="?page=2">2</a>', html=True)
 
     def test_current_page_is_active_and_links_to_previous_page(self):
-        response = self.client.get("/posts/?page=2")
+        response = self.client.get(reverse("planet:post-list"), {"page": 2})
 
         self.assertInHTML(
             '<li class="page-item active" aria-current="page">'
@@ -106,7 +107,7 @@ class NoPaginationTestCase(TestCase):
     def test_single_page_renders_no_pagination_nav(self):
         FeedWithPostsFactory(posts__size=2)
 
-        response = self.client.get("/posts/")
+        response = self.client.get(reverse("planet:post-list"))
 
         self.assertNotContains(response, '<ul class="pagination')
 
@@ -118,7 +119,7 @@ class BlogBreadcrumbPartialTest(TestCase):
         self.assertTemplateUsed(response, "planet/blocks/breadcrumb_blog.html", count=1)
         # Titles must be the link text of anchors pointing at the right URLs.
         content = response.content.decode()
-        self.assertInHTML('<a class="text-success" href="/blogs/">Blogs</a>', content)
+        self.assertInHTML(f'<a class="text-success" href="{reverse("planet:blog-list")}">Blogs</a>', content)
         self.assertInHTML(f'<a class="text-success" href="{blog.get_absolute_url()}">{blog.title}</a>', content)
 
     def test_feed_detail_links_to_blogs_list_and_owning_blog(self):
@@ -138,7 +139,7 @@ class BlogBreadcrumbPartialTest(TestCase):
     def test_list_views_do_not_render_the_breadcrumb(self):
         FeedFactory()
 
-        for url in ("/blogs/", "/feeds/", "/posts/"):
+        for url in (reverse("planet:blog-list"), reverse("planet:feed-list"), reverse("planet:post-list")):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertTemplateNotUsed(response, "planet/blocks/breadcrumb_blog.html")
@@ -159,14 +160,14 @@ class PostTitleEscapingTest(TestCase):
 
     def test_list_view_escapes_title_in_link_attributes(self):
         PostFactory(title=self.ATTRIBUTE_PAYLOAD)
-        response = self.client.get("/posts/")
+        response = self.client.get(reverse("planet:post-list"))
         content = response.content.decode()
         self.assertNotIn('onmouseover="alert(1)"', content)
         self.assertIn("QA&quot; onmouseover=&quot;alert(1)", content)
 
     def test_list_view_escapes_title_in_heading(self):
         PostFactory(title=self.TAG_PAYLOAD)
-        response = self.client.get("/posts/")
+        response = self.client.get(reverse("planet:post-list"))
         content = response.content.decode()
         self.assertNotIn('title="Read  QA <img', content)  # "Read More" button
         self.assertIn("QA &lt;img src=x", content)
@@ -205,12 +206,12 @@ class InvalidPageTest(TestCase):
 
     @override_settings(PAGINATION_INVALID_PAGE_RAISES_404=True)
     def test_out_of_range_page_returns_404_when_configured(self):
-        response = self.client.get("/posts/?page=999")
+        response = self.client.get(reverse("planet:post-list"), {"page": 999})
         self.assertEqual(response.status_code, 404)
 
     def test_non_integer_page_falls_back_to_the_first_page(self):
         """The middleware coerces a non-numeric ?page= to 1, so it is never invalid."""
-        response = self.client.get("/posts/?page=abc")
+        response = self.client.get(reverse("planet:post-list"), {"page": "abc"})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "?page=2")
 
@@ -218,7 +219,7 @@ class InvalidPageTest(TestCase):
     def test_valid_pages_are_unaffected(self):
         for page in (1, 2):
             with self.subTest(page=page):
-                response = self.client.get(f"/posts/?page={page}")
+                response = self.client.get(reverse("planet:post-list"), {"page": page})
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, "[Archived Version]", count=10 if page == 1 else 2)
 
@@ -231,6 +232,6 @@ class InvalidPageTest(TestCase):
 
     def test_default_behaviour_is_left_to_the_project(self):
         """planet does not flip the dependency's default behind the project's back."""
-        response = self.client.get("/posts/?page=999")
+        response = self.client.get(reverse("planet:post-list"), {"page": 999})
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "[Archived Version]")

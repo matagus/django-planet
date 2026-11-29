@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from .factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
@@ -10,7 +11,7 @@ class BlogViewsTest(TestCase):
         self.feed = FeedFactory(title="Feed-1", blog=self.blog, last_checked=timezone.now())
 
     def test_list(self):
-        response = self.client.get("/blogs/")
+        response = self.client.get(reverse("planet:blog-list"))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "planet/blogs/list.html")
         self.assertQuerySetEqual(response.context["blogs_list"], [self.blog])
@@ -24,7 +25,9 @@ class BlogViewsTest(TestCase):
         self.assertTemplateUsed(response, "planet/blogs/detail.html")
         self.assertEqual(response.context["blog"], self.blog)
         self.assertQuerySetEqual(response.context["posts"], [])
-        response = self.client.get("/blogs/99999/wrong-slug/")  # nonexistent pk
+        response = self.client.get(
+            reverse("planet:blog-detail", kwargs={"blog_id": 99999, "slug": "wrong-slug"})
+        )  # nonexistent pk
         self.assertContains(response, "Not Found", status_code=404)
 
 
@@ -33,7 +36,7 @@ class FeedViewsTest(TestCase):
         self.feed = FeedWithPostsFactory(title="Feed-1", posts__size=1, last_checked=timezone.now())
 
     def test_list(self):
-        response = self.client.get("/feeds/")
+        response = self.client.get(reverse("planet:feed-list"))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "planet/feeds/list.html")
         self.assertQuerySetEqual(response.context["feeds_list"], [self.feed])
@@ -47,7 +50,9 @@ class FeedViewsTest(TestCase):
         self.assertTemplateUsed(response, "planet/feeds/detail.html")
         self.assertEqual(response.context["feed"], self.feed)
         self.assertQuerySetEqual(response.context["posts"], list(self.feed.post_set.all()))
-        response = self.client.get("/feeds/99999/wrong-slug/")  # nonexistent pk
+        response = self.client.get(
+            reverse("planet:feed-detail", kwargs={"feed_id": 99999, "slug": "wrong-slug"})
+        )  # nonexistent pk
         self.assertContains(response, "Not Found", status_code=404)
 
 
@@ -56,7 +61,7 @@ class PostViewsTest(TestCase):
         self.post = PostFactory(title="Post-1")
 
     def test_list(self):
-        response = self.client.get("/posts/")
+        response = self.client.get(reverse("planet:post-list"))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "planet/posts/list.html")
         self.assertQuerySetEqual(response.context["posts"], [self.post])
@@ -69,7 +74,9 @@ class PostViewsTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "planet/posts/detail.html")
         self.assertEqual(response.context["post"], self.post)
-        response = self.client.get("/posts/99999/wrong-slug/")  # nonexistent pk
+        response = self.client.get(
+            reverse("planet:post-detail", kwargs={"post_id": 99999, "slug": "wrong-slug"})
+        )  # nonexistent pk
         self.assertContains(response, "Not Found", status_code=404)
 
 
@@ -79,7 +86,7 @@ class AuthorViewsTest(TestCase):
         self.feed = FeedWithPostsFactory(posts__authors=[self.author])
 
     def test_list(self):
-        response = self.client.get("/authors/")
+        response = self.client.get(reverse("planet:author-list"))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "planet/authors/list.html")
         self.assertQuerySetEqual(response.context["authors_list"], [self.author])
@@ -93,7 +100,9 @@ class AuthorViewsTest(TestCase):
         self.assertTemplateUsed(response, "planet/authors/detail.html")
         self.assertEqual(response.context["author"], self.author)
         self.assertQuerySetEqual(response.context["posts"], list(self.feed.post_set.all()))
-        response = self.client.get("/authors/99999/wrong-slug/")  # nonexistent pk
+        response = self.client.get(
+            reverse("planet:author-detail", kwargs={"author_id": 99999, "slug": "wrong-slug"})
+        )  # nonexistent pk
         self.assertContains(response, "Not Found", status_code=404)
 
 
@@ -102,7 +111,7 @@ class IndexViewTest(TestCase):
         self.feed = FeedWithPostsFactory(posts__size=1)
 
     def test_index(self):
-        response = self.client.get("/")
+        response = self.client.get(reverse("planet:index"))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "planet/posts/list.html")
         self.assertQuerySetEqual(response.context["posts"], list(self.feed.post_set.all()))
@@ -113,16 +122,16 @@ class SearchViewTest(TestCase):
         self.feed = FeedWithPostsFactory(posts__size=5)
 
     def test_invalid_search(self):
-        response = self.client.get("/search/")
-        self.assertRedirects(response, "/posts/", fetch_redirect_response=False)
+        response = self.client.get(reverse("planet:search"))
+        self.assertRedirects(response, reverse("planet:post-list"), fetch_redirect_response=False)
 
     def test_invalid_choice_redirects_to_post_list(self):
-        response = self.client.get("/search/?q=go&w=bogus")
-        self.assertRedirects(response, "/posts/", fetch_redirect_response=False)
+        response = self.client.get(reverse("planet:search"), {"q": "go", "w": "bogus"})
+        self.assertRedirects(response, reverse("planet:post-list"), fetch_redirect_response=False)
 
     def test_post_search(self):
         matching = PostFactory(feed=self.feed, title="Django rocks")
-        response = self.client.get("/search/?q=Django&w=posts")
+        response = self.client.get(reverse("planet:search"), {"q": "Django", "w": "posts"})
         self.assertEqual(response.status_code, 200)
         self.assertQuerySetEqual(response.context["posts"], [matching])
 
@@ -130,26 +139,26 @@ class SearchViewTest(TestCase):
         author = AuthorFactory(name="Ada Lovelace")
         PostFactory(feed=self.feed, authors=[author])
         AuthorFactory(name="Grace Hopper")
-        response = self.client.get("/search/?q=Ada&w=authors")
+        response = self.client.get(reverse("planet:search"), {"q": "Ada", "w": "authors"})
         self.assertEqual(response.status_code, 200)
         self.assertQuerySetEqual(response.context["authors_list"], [author])
 
     def test_feed_search(self):
-        response = self.client.get(f"/search/?q={self.feed.title}&w=feeds")
+        response = self.client.get(reverse("planet:search"), {"q": self.feed.title, "w": "feeds"})
         self.assertEqual(response.status_code, 200)
         self.assertQuerySetEqual(response.context["feeds_list"], [self.feed])
 
     def test_blog_search(self):
-        response = self.client.get(f"/search/?q={self.feed.blog.title}&w=blogs")
+        response = self.client.get(reverse("planet:search"), {"q": self.feed.blog.title, "w": "blogs"})
         self.assertEqual(response.status_code, 200)
         self.assertQuerySetEqual(response.context["blogs_list"], [self.feed.blog])
 
     def test_navbar_form_preserves_query_and_selection_after_search(self):
-        response = self.client.get("/search/?q=Adam&w=authors")
+        response = self.client.get(reverse("planet:search"), {"q": "Adam", "w": "authors"})
         self.assertContains(response, 'value="Adam"')
         self.assertContains(response, '<option value="authors" selected>')
 
     def test_navbar_form_is_empty_on_non_search_page(self):
-        response = self.client.get("/posts/")
+        response = self.client.get(reverse("planet:post-list"))
         self.assertContains(response, 'name="q" value=""')
         self.assertNotContains(response, "selected>")
