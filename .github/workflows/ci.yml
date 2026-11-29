@@ -63,6 +63,9 @@ jobs:
       - name: Check for model changes without migrations
         run: hatch run test.py3.13-6.1:python -m django makemigrations planet --check --dry-run --settings tests.settings
   test:
+    # Run only after the cheap checks and the real-database jobs pass, so
+    # backend-specific bugs fail fast before spinning up the full matrix.
+    needs: [lint, catalogues, migrations, test-databases]
     strategy:
       fail-fast: false
       matrix:
