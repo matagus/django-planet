@@ -20,8 +20,7 @@ jobs:
         run: python scripts/check_catalogues.py
   test:
     strategy:
-      max-parallel: 2
-      fail-fast: true
+      fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         django-version: ["4.2", "5.0", "5.1", "5.2", "6.0", "6.1"]
