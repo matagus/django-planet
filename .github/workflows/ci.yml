@@ -8,6 +8,16 @@ on:
     branches:
       - main
 jobs:
+  catalogues:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Check translation catalogues are complete (no empty or fuzzy entries)
+        run: python scripts/check_catalogues.py
   test:
     strategy:
       max-parallel: 2
