@@ -34,7 +34,7 @@ class AuthorFactory(DjangoModelFactory):
         model = Author
 
     name = factory.Sequence(lambda n: f"Author #{n}")
-    email = factory.LazyAttribute(lambda obj: f"{obj.name}@gmail.com")
+    email = factory.Sequence(lambda n: f"author{n}@example.com")
 
 
 class PostFactory(DjangoModelFactory):

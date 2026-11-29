@@ -8,6 +8,20 @@ from planet.models import Post
 from .factories import DEFAULT_POSTS_PER_FEED, AuthorFactory, FeedWithPostsFactory, PostFactory
 
 
+class AuthorFactoryTest(TestCase):
+    def test_email_is_valid(self):
+        """The old default interpolated the name ('Author #0@gmail.com'), which contains a space."""
+        author = AuthorFactory()
+
+        self.assertNotIn(" ", author.email)
+        author.full_clean()  # EmailField validation must accept it
+
+    def test_emails_are_unique_across_authors(self):
+        authors = AuthorFactory.create_batch(size=3)
+
+        self.assertEqual(len({a.email for a in authors}), 3)
+
+
 class FeedWithPostsFactoryTest(TestCase):
     def test_creates_default_number_of_posts_for_the_feed(self):
         feed = FeedWithPostsFactory()
