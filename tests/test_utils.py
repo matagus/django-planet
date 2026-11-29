@@ -11,7 +11,7 @@ from tests.mocks import _make_feed_data, mock_http_response
 
 
 class ParseFeedTest(TestCase):
-    @patch("planet.utils.feedparser.parse")
+    @patch("planet.utils.feedparser.parse", autospec=True)
     def test_no_etag_no_modified(self, mock_parse):
         mock_parse.return_value = _make_feed_data()
         parse_feed("https://example.com/feed.xml")
@@ -21,7 +21,7 @@ class ParseFeedTest(TestCase):
         self.assertNotIn("etag", kwargs)
         self.assertNotIn("modified", kwargs)
 
-    @patch("planet.utils.feedparser.parse")
+    @patch("planet.utils.feedparser.parse", autospec=True)
     def test_with_etag(self, mock_parse):
         mock_parse.return_value = _make_feed_data()
         parse_feed("https://example.com/feed.xml", etag="abc123")
@@ -29,7 +29,7 @@ class ParseFeedTest(TestCase):
         self.assertEqual(kwargs["etag"], "abc123")
         self.assertNotIn("modified", kwargs)
 
-    @patch("planet.utils.feedparser.parse")
+    @patch("planet.utils.feedparser.parse", autospec=True)
     def test_with_modified_only(self, mock_parse):
         mock_parse.return_value = _make_feed_data()
         parse_feed("https://example.com/feed.xml", modified="Mon, 01 Jan 2024 00:00:00 GMT")
@@ -37,7 +37,7 @@ class ParseFeedTest(TestCase):
         self.assertEqual(kwargs["modified"], "Mon, 01 Jan 2024 00:00:00 GMT")
         self.assertNotIn("etag", kwargs)
 
-    @patch("planet.utils.feedparser.parse")
+    @patch("planet.utils.feedparser.parse", autospec=True)
     def test_etag_takes_precedence_over_modified(self, mock_parse):
         """When both validators are known, only the etag is sent as a conditional header."""
         mock_parse.return_value = _make_feed_data()
@@ -46,7 +46,7 @@ class ParseFeedTest(TestCase):
         self.assertEqual(kwargs["etag"], "abc123")
         self.assertNotIn("modified", kwargs)
 
-    @patch("planet.utils.feedparser.parse")
+    @patch("planet.utils.feedparser.parse", autospec=True)
     def test_returns_parsed_result(self, mock_parse):
         result = _make_feed_data()
         mock_parse.return_value = result
@@ -54,8 +54,8 @@ class ParseFeedTest(TestCase):
 
 
 class FetchPostContentTest(TestCase):
-    @patch("planet.utils.urllib.request.urlopen")
-    @patch("planet.utils.urllib.request.Request")
+    @patch("planet.utils.urllib.request.urlopen", autospec=True)
+    @patch("planet.utils.urllib.request.Request", autospec=True)
     def test_success_returns_summary(self, mock_request, mock_urlopen):
         mock_urlopen.return_value = mock_http_response("<html><body><p>Hello world</p></body></html>")
 
@@ -67,8 +67,8 @@ class FetchPostContentTest(TestCase):
         )
         mock_urlopen.assert_called_once_with(mock_request.return_value, timeout=10)
 
-    @patch("planet.utils.urllib.request.urlopen")
-    @patch("planet.utils.urllib.request.Request")
+    @patch("planet.utils.urllib.request.urlopen", autospec=True)
+    @patch("planet.utils.urllib.request.Request", autospec=True)
     def test_missing_charset_falls_back_to_utf8(self, mock_request, mock_urlopen):
         mock_urlopen.return_value = mock_http_response("<html><body><p>Café crème</p></body></html>", charset=None)
 
@@ -76,8 +76,8 @@ class FetchPostContentTest(TestCase):
         self.assertIsNotNone(result)
         self.assertIn("Café crème", result)
 
-    @patch("planet.utils.urllib.request.urlopen", side_effect=OSError("timeout"))
-    @patch("planet.utils.urllib.request.Request")
+    @patch("planet.utils.urllib.request.urlopen", autospec=True, side_effect=OSError("timeout"))
+    @patch("planet.utils.urllib.request.Request", autospec=True)
     def test_exception_returns_none(self, mock_request, mock_urlopen):
         result = fetch_post_content("https://example.com/post")
         self.assertIsNone(result)

@@ -48,7 +48,7 @@ def mock_content_archiving(*commands, fetched="<p>content</p>", delay=0):
         for command in commands:
             stack.enter_context(patch(f"planet.management.commands.{command}.PLANET_CONFIG", config))
         stack.enter_context(patch("planet.managers.PLANET_CONFIG", config))
-        yield stack.enter_context(patch("planet.models.fetch_post_content", return_value=fetched))
+        yield stack.enter_context(patch("planet.models.fetch_post_content", autospec=True, return_value=fetched))
 
 
 class CanonicalURLAssertionsMixin:
