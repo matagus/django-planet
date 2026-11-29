@@ -72,12 +72,14 @@ def mock_http_response(body=b"", charset="utf-8"):
     return response
 
 
-def make_entry(link="", title="", authors=None, **extra):
+def make_entry(link="https://example.com/post", title="", authors=None, **extra):
     """A plain-dict feedparser entry, as the management commands consume them.
 
-    The commands read entries with ``.get()`` only, so a dict is enough;
-    ``_make_entry_data()`` models the attribute-access paths of the managers
-    instead. Extra keys (e.g. ``summary``, ``published_parsed``) pass through.
+    Defaults to a valid entry URL; pass ``link=""`` for the skip paths and an
+    explicit URL whenever a test asserts on it. The commands read entries with
+    ``.get()`` only, so a dict is enough; ``_make_entry_data()`` models the
+    attribute-access paths of the managers instead. Extra keys (e.g.
+    ``summary``, ``published_parsed``) pass through.
     """
     return {"link": link, "title": title, "authors": authors if authors is not None else [], **extra}
 

@@ -354,14 +354,14 @@ class AddFeedNonFeedUrlTest(TestCase):
     def test_bozo_with_entries_is_still_imported(self):
         """Feeds with recoverable markup errors are common; entries mean usable data."""
         feed_data = _make_bozo_feed_data()
-        feed_data.entries = [make_entry(link="https://example.com/post", title="Post")]
+        feed_data.entries = [make_entry(title="Post")]
         with mock_parse_feed("planet_add_feed", feed_data):
             call_command("planet_add_feed", "https://example.com/feed.xml")
         self.assertEqual(Post.objects.count(), 1)
 
     def test_valid_feed_without_bozo_is_unaffected(self):
         feed_data = _make_feed_data(title="Real Feed")
-        feed_data.entries = [make_entry(link="https://example.com/post", title="Post")]
+        feed_data.entries = [make_entry(title="Post")]
         with mock_parse_feed("planet_add_feed", feed_data):
             call_command("planet_add_feed", "https://example.com/feed.xml")
         self.assertEqual(Feed.objects.count(), 1)
