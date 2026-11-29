@@ -77,7 +77,7 @@ class FetchPostContentTest(TestCase):
         self.assertIsNone(result)
 
 
-class NormalizeLanguageTest(TestCase):
+class NormalizeLanguageTest(SimpleTestCase):
     def test_none_returns_none(self):
         self.assertIsNone(normalize_language(None))
 
@@ -86,6 +86,16 @@ class NormalizeLanguageTest(TestCase):
 
     def test_plain_language_unchanged(self):
         self.assertEqual(normalize_language("es"), "es")
+
+    def test_case_is_preserved_not_lowercased(self):
+        self.assertEqual(normalize_language("EN_us"), "EN_us")  # only "-" separates, not "_"
+        self.assertEqual(normalize_language("pt-BR"), "pt")
+
+    def test_empty_string_stays_empty(self):
+        self.assertEqual(normalize_language(""), "")
+
+    def test_only_the_first_segment_is_kept(self):
+        self.assertEqual(normalize_language("zh-Hant-TW"), "zh")
 
 
 class ToDatetimeTest(SimpleTestCase):
