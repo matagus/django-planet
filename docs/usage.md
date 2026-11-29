@@ -137,6 +137,10 @@ python manage.py planet_add_feed <feed_url>
 
 Adds a new feed to the database. Creates the Blog (if it doesn't exist), Feed, Posts, and Authors.
 
+If the URL cannot be fetched, the command exits with a `CommandError` naming the
+URL and creates nothing. Adding a URL that is already registered is a no-op and
+reports that the feed exists.
+
 ### planet_update_all_feeds
 
 ```

@@ -1,13 +1,14 @@
 from unittest.mock import MagicMock, call, patch
 
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from planet.models import Author, Feed, Post, PostAuthorData
+from planet.models import Author, Blog, Feed, Post, PostAuthorData
 from planet.utils import md5_hash
 from tests.factories import FeedFactory, PostFactory
-from tests.mocks import _make_feed_data
+from tests.mocks import _make_feed_data, _make_unreachable_feed_data
 
 
 class CreateAuthorsForPostTest(TestCase):
@@ -285,3 +286,29 @@ class AddFeedCommandTestCase(TestCase):
 
         mock_fetch.assert_called_once_with("https://example.com/new")
         self.assertEqual(Post.objects.get().original_content, "<p>archived</p>")
+
+
+class AddFeedUnreachableUrlTest(TestCase):
+    """A URL that cannot be fetched must fail cleanly, not with a raw traceback."""
+
+    def test_raises_command_error_mentioning_the_url(self):
+        url = "https://example.invalid/feed.xml"
+        feed_data = _make_unreachable_feed_data()
+        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+            with self.assertRaises(CommandError) as ctx:
+                call_command("planet_add_feed", url)
+        self.assertIn(url, str(ctx.exception))
+
+    def test_creates_nothing(self):
+        feed_data = _make_unreachable_feed_data()
+        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+            with self.assertRaises(CommandError):
+                call_command("planet_add_feed", "https://example.invalid/feed.xml")
+        self.assertFalse(Blog.objects.exists())
+        self.assertFalse(Feed.objects.exists())
+        self.assertFalse(Post.objects.exists())
+
+    def test_parse_feed_exception_still_raises_command_error(self):
+        with patch("planet.management.commands.planet_add_feed.parse_feed", side_effect=OSError("boom")):
+            with self.assertRaises(CommandError):
+                call_command("planet_add_feed", "https://example.com/feed.xml")

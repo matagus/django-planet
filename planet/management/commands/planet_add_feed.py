@@ -26,6 +26,14 @@ class Command(LabelCommand):
         except Exception as e:
             raise CommandError(_t("Error retrieving feed %(url)s: %(error)s") % {"url": feed_url, "error": e})
 
+        # feedparser reports fetch failures as a bozo result instead of raising, and
+        # leaves out `href` entirely -- reading it later would blow up with AttributeError.
+        if not getattr(feed_data, "href", None):
+            raise CommandError(
+                _t("Error retrieving feed %(url)s: %(error)s")
+                % {"url": feed_url, "error": getattr(feed_data, "bozo_exception", _t("no response from server"))}
+            )
+
         blog, created = Blog.objects.get_or_create_from_feed(feed_data)
         logger.info("Blog %r (created=%s)", blog, created)
 

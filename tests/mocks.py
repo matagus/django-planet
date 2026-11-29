@@ -56,3 +56,32 @@ def _make_entry_data(link="", title="", authors=None, author=""):
             return "Test summary"
 
     return MockEntryData()
+
+
+def _make_unreachable_feed_data(exception=None):
+    """Mock the feedparser result of a fetch that never reached the server.
+
+    feedparser does not raise on network errors: it returns a bozo result with
+    no ``href``, no ``status`` and no entries.
+    """
+    feed_data = MagicMock(spec=["bozo", "bozo_exception", "entries", "feed", "get"])
+    feed_data.bozo = True
+    feed_data.bozo_exception = exception or OSError("nodename nor servname provided")
+    feed_data.entries = []
+    feed_data.feed = {}
+    feed_data.get = lambda key, default=None: default
+    return feed_data
+
+
+def _make_bozo_feed_data(href="https://example.com/not-a-feed", exception=None):
+    """Mock a URL that answered 200 with something that is not a feed.
+
+    feedparser sets ``href`` (so the URL is known) but flags ``bozo`` and finds
+    no entries.
+    """
+    feed_data = _make_feed_data(href=href)
+    feed_data.bozo = True
+    feed_data.bozo_exception = exception or ValueError("document declared as us-ascii, but parsed as utf-8")
+    feed_data.entries = []
+    feed_data.feed = {}
+    return feed_data
