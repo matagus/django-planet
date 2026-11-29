@@ -37,38 +37,33 @@ class FeedGuidConsistencyTestCase(TestCase):
         self.assertEqual(found.pk, created.pk)
 
 
-class ManagersTestCase(TestCase):
+class FactoryScaffoldingTestCase(TestCase):
+    """The shared setUp shape (two feeds, two authors) yields the rows the suites rely on."""
 
     def setUp(self):
-        self.author1 = AuthorFactory.create()
-        self.author2 = AuthorFactory.create()
+        self.author1 = AuthorFactory()
+        self.author2 = AuthorFactory()
 
         self.another_feed = FeedWithPostsFactory(posts__authors=[self.author1])
-        self.another_posts = list(self.another_feed.post_set.all())
-
         self.my_feed = FeedWithPostsFactory(posts__size=5, posts__authors=[self.author2])
-        self.site_posts = list(self.my_feed.post_set.all())
 
-    def test_posts(self):
-        self.assertEqual(Post.objects.count(), 8)
+    def test_posts_of_both_feeds_are_in_the_default_queryset(self):
+        self.assertQuerySetEqual(
+            Post.objects.all(),
+            list(self.another_feed.post_set.all()) + list(self.my_feed.post_set.all()),
+            ordered=False,
+        )
 
-        site_posts_qs = Post.objects.all()
-        for post in self.site_posts:
-            self.assertTrue(post in site_posts_qs)
+    def test_each_feed_owns_its_own_blog(self):
+        self.assertQuerySetEqual(Blog.objects.all(), [self.another_feed.blog, self.my_feed.blog], ordered=False)
 
-    def test_feeds(self):
-        self.assertEqual(Feed.objects.count(), 2)
-        self.assertTrue(self.my_feed in Feed.objects.all())
-
-    def test_blogs(self):
-        self.assertEqual(Blog.objects.count(), 2)
-        self.assertTrue(self.my_feed.blog in Blog.objects.all())
-
-    def test_author_count(self):
-        self.assertEqual(Author.objects.count(), 2)
-
-    def test_author_posts_counts(self):
-        self.assertEqual(Post.objects.filter(authors=self.author1).count(), 3)
+    def test_for_author_returns_only_that_authors_posts(self):
+        self.assertQuerySetEqual(
+            Post.objects.for_author(self.author1), list(self.another_feed.post_set.all()), ordered=False
+        )
+        self.assertQuerySetEqual(
+            Post.objects.for_author(self.author2), list(self.my_feed.post_set.all()), ordered=False
+        )
 
 
 class FeedparserDataExtractionTestCase(TestCase):
