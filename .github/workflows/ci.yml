@@ -23,6 +23,20 @@ jobs:
           python-version: "3.13"
       - name: Check translation catalogues are complete (no empty or fuzzy entries)
         run: python scripts/check_catalogues.py
+  migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install dependencies
+        run: python -m pip install --upgrade hatch
+      - name: Check for model changes without migrations
+        run: hatch run test.py3.13-6.1:python -m django makemigrations planet --check --dry-run --settings tests.settings
   test:
     strategy:
       fail-fast: false
