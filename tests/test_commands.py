@@ -1,51 +1,15 @@
 from io import StringIO
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.utils import timezone
 
-from planet.models import Author, Blog, Feed, Post, PostAuthorData
+from planet.models import Blog, Feed, Post
 from planet.utils import md5_hash
 from tests.factories import FeedFactory, PostFactory
 from tests.mocks import _make_bozo_feed_data, _make_feed_data, _make_unreachable_feed_data
-
-
-class CreateAuthorsForPostTest(TestCase):
-    def test_creates_author_and_link(self):
-        post = PostFactory()
-        Post.objects.create_authors_for_post(post, [{"name": "Jane Doe"}])
-        self.assertEqual(PostAuthorData.objects.filter(post=post).count(), 1)
-        self.assertTrue(Author.objects.filter(name="Jane Doe").exists())
-
-    def test_skips_missing_name_key(self):
-        post = PostFactory()
-        Post.objects.create_authors_for_post(post, [{"email": "x@example.com"}])
-        self.assertEqual(PostAuthorData.objects.filter(post=post).count(), 0)
-
-    def test_skips_empty_name(self):
-        post = PostFactory()
-        Post.objects.create_authors_for_post(post, [{"name": "   "}])
-        self.assertEqual(PostAuthorData.objects.filter(post=post).count(), 0)
-
-    def test_handles_empty_authors_list(self):
-        post = PostFactory()
-        Post.objects.create_authors_for_post(post, [])
-        self.assertEqual(PostAuthorData.objects.filter(post=post).count(), 0)
-
-    def test_deduplicates_authors_via_get_or_create(self):
-        post = PostFactory()
-        Post.objects.create_authors_for_post(post, [{"name": "Alice"}, {"name": "Alice"}])
-        self.assertEqual(Author.objects.filter(name="Alice").count(), 1)
-
-
-class FeedModelDeadCodeRemovedTest(TestCase):
-    def test_no_should_update_method(self):
-        self.assertFalse(hasattr(Feed, "should_update"))
-
-    def test_no_retrieve_and_update_method(self):
-        self.assertFalse(hasattr(Feed, "retrieve_and_update"))
 
 
 class UpdateAllFeedsMetadataTest(TestCase):
@@ -159,23 +123,6 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         self.assertTrue(Post.objects.filter(url="https://example.com/valid").exists())
         feed.refresh_from_db()
         self.assertIsNotNone(feed.last_checked)
-
-    def test_add_feed_already_exists_logs_warning_no_exception(self):
-        """planet_add_feed should report 'already exists' (no IntegrityError) when re-run on an existing feed."""
-        url = "https://fly.io/django-beats/feed.xml"
-        feed_data = _make_feed_data()
-        feed_data.href = url
-        feed_data.feed["id"] = "urn:something:different"
-
-        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
-            call_command("planet_add_feed", url)
-            initial_count = Feed.objects.count()
-            self.assertEqual(initial_count, 1)
-
-            # Second invocation must not raise IntegrityError and must not duplicate.
-            call_command("planet_add_feed", url)
-
-        self.assertEqual(Feed.objects.count(), initial_count)
 
     def test_fetch_original_content_called_for_new_posts(self):
         """When FETCH_ORIGINAL_CONTENT is True, fetch_post_content() is called for each new post."""
@@ -300,6 +247,25 @@ class FetchPostContentCommandTest(TestCase):
 
 
 class AddFeedCommandTestCase(TestCase):
+    def test_add_feed_already_exists_logs_warning_no_exception(self):
+        """Re-running planet_add_feed on an existing feed warns and reports, without IntegrityError or duplicates."""
+        url = "https://fly.io/django-beats/feed.xml"
+        feed_data = _make_feed_data()
+        feed_data.href = url
+        feed_data.feed["id"] = "urn:something:different"
+
+        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+            call_command("planet_add_feed", url)
+            self.assertEqual(Feed.objects.count(), 1)
+
+            # Second invocation must not raise IntegrityError and must not duplicate.
+            out = StringIO()
+            with self.assertLogs("planet.management.commands.planet_add_feed", level="WARNING") as cm:
+                call_command("planet_add_feed", url, stdout=out)
+
+        self.assertTrue(any("already exists" in line for line in cm.output))
+        self.assertIn("already exists", out.getvalue())
+        self.assertEqual(Feed.objects.count(), 1)
 
     def test_add_feed_skips_entries_whose_url_already_exists(self):
         """planet_add_feed skips entries whose URL already exists in another feed, without raising."""

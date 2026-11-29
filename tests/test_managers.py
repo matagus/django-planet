@@ -5,9 +5,9 @@ from urllib.parse import urlparse
 from django.test import TestCase
 from django.utils import timezone
 
-from .factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
-from .mocks import _make_entry_data, _make_feed_data
-from planet.models import Blog, Feed, Post, Author
+from tests.factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
+from tests.mocks import _make_entry_data, _make_feed_data
+from planet.models import Author, Blog, Feed, Post, PostAuthorData
 from planet.utils import md5_hash
 
 
@@ -37,38 +37,33 @@ class FeedGuidConsistencyTestCase(TestCase):
         self.assertEqual(found.pk, created.pk)
 
 
-class ManagersTestCase(TestCase):
+class FactoryScaffoldingTestCase(TestCase):
+    """The shared setUp shape (two feeds, two authors) yields the rows the suites rely on."""
 
     def setUp(self):
-        self.author1 = AuthorFactory.create()
-        self.author2 = AuthorFactory.create()
+        self.author1 = AuthorFactory()
+        self.author2 = AuthorFactory()
 
         self.another_feed = FeedWithPostsFactory(posts__authors=[self.author1])
-        self.another_posts = list(self.another_feed.post_set.all())
-
         self.my_feed = FeedWithPostsFactory(posts__size=5, posts__authors=[self.author2])
-        self.site_posts = list(self.my_feed.post_set.all())
 
-    def test_posts(self):
-        self.assertEqual(Post.objects.count(), 8)
+    def test_posts_of_both_feeds_are_in_the_default_queryset(self):
+        self.assertQuerySetEqual(
+            Post.objects.all(),
+            list(self.another_feed.post_set.all()) + list(self.my_feed.post_set.all()),
+            ordered=False,
+        )
 
-        site_posts_qs = Post.objects.all()
-        for post in self.site_posts:
-            self.assertTrue(post in site_posts_qs)
+    def test_each_feed_owns_its_own_blog(self):
+        self.assertQuerySetEqual(Blog.objects.all(), [self.another_feed.blog, self.my_feed.blog], ordered=False)
 
-    def test_feeds(self):
-        self.assertEqual(Feed.objects.count(), 2)
-        self.assertTrue(self.my_feed in Feed.objects.all())
-
-    def test_blogs(self):
-        self.assertEqual(Blog.objects.count(), 2)
-        self.assertTrue(self.my_feed.blog in Blog.objects.all())
-
-    def test_author_count(self):
-        self.assertEqual(Author.objects.count(), 2)
-
-    def test_author_posts_counts(self):
-        self.assertEqual(Post.objects.filter(authors=self.author1).count(), 3)
+    def test_for_author_returns_only_that_authors_posts(self):
+        self.assertQuerySetEqual(
+            Post.objects.for_author(self.author1), list(self.another_feed.post_set.all()), ordered=False
+        )
+        self.assertQuerySetEqual(
+            Post.objects.for_author(self.author2), list(self.my_feed.post_set.all()), ordered=False
+        )
 
 
 class FeedparserDataExtractionTestCase(TestCase):
@@ -538,3 +533,31 @@ class PostQuerySetFiltersTestCase(TestCase):
             for post in Post.objects.with_relations():
                 str(post.feed.blog)
                 list(post.authors.all())
+
+
+class CreateAuthorsForPostTest(TestCase):
+    def test_creates_author_and_link(self):
+        post = PostFactory()
+        Post.objects.create_authors_for_post(post, [{"name": "Jane Doe"}])
+        self.assertEqual(PostAuthorData.objects.filter(post=post).count(), 1)
+        self.assertTrue(Author.objects.filter(name="Jane Doe").exists())
+
+    def test_skips_missing_name_key(self):
+        post = PostFactory()
+        Post.objects.create_authors_for_post(post, [{"email": "x@example.com"}])
+        self.assertEqual(PostAuthorData.objects.filter(post=post).count(), 0)
+
+    def test_skips_empty_name(self):
+        post = PostFactory()
+        Post.objects.create_authors_for_post(post, [{"name": "   "}])
+        self.assertEqual(PostAuthorData.objects.filter(post=post).count(), 0)
+
+    def test_handles_empty_authors_list(self):
+        post = PostFactory()
+        Post.objects.create_authors_for_post(post, [])
+        self.assertEqual(PostAuthorData.objects.filter(post=post).count(), 0)
+
+    def test_deduplicates_authors_via_get_or_create(self):
+        post = PostFactory()
+        Post.objects.create_authors_for_post(post, [{"name": "Alice"}, {"name": "Alice"}])
+        self.assertEqual(Author.objects.filter(name="Alice").count(), 1)

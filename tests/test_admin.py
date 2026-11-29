@@ -25,8 +25,8 @@ class FeedAdminAddViewTest(AdminTestCase):
     def test_add_page_shows_only_url_field(self):
         response = self.client.get(self.add_url)
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'name="url"', response.content)
-        self.assertNotIn(b'name="title"', response.content)
+        self.assertContains(response, 'name="url"')
+        self.assertNotContains(response, 'name="title"')
 
     def test_post_valid_url_creates_feed_and_blog(self):
         response = self.client.post(self.add_url, {"url": "https://example.com/feed.xml"}, follow=True)
@@ -42,12 +42,13 @@ class FeedAdminAddViewTest(AdminTestCase):
         FeedFactory(url="https://example.com/feed.xml")
         response = self.client.post(self.add_url, {"url": "https://example.com/feed.xml"})
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"A feed with this URL already exists", response.content)
+        self.assertContains(response, "A feed with this URL already exists")
         self.assertEqual(Feed.objects.count(), 1)
 
     def test_post_invalid_url_shows_validation_error(self):
         response = self.client.post(self.add_url, {"url": "not-a-url"})
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Enter a valid URL")
         self.assertEqual(Feed.objects.count(), 0)
 
     def test_change_page_shows_full_fieldsets(self):
@@ -55,8 +56,8 @@ class FeedAdminAddViewTest(AdminTestCase):
         change_url = reverse("admin:planet_feed_change", args=[feed.pk])
         response = self.client.get(change_url)
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'name="title"', response.content)
-        self.assertIn(b'name="url"', response.content)
+        self.assertContains(response, 'name="title"')
+        self.assertContains(response, 'name="url"')
 
 
 class FeedAdminChangeViewTest(AdminTestCase):
@@ -93,14 +94,14 @@ class FeedAdminAuthorsListTest(AdminTestCase):
         change_url = reverse("admin:planet_feed_change", args=[post.feed.pk])
         response = self.client.get(change_url)
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Ada Lovelace", response.content)
+        self.assertContains(response, "Ada Lovelace")
 
     def test_authors_list_shows_no_authors_message(self):
         feed = FeedFactory()
         change_url = reverse("admin:planet_feed_change", args=[feed.pk])
         response = self.client.get(change_url)
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"No authors", response.content)
+        self.assertContains(response, "No authors")
 
 
 class AuthorAdminFeedsListTest(AdminTestCase):
@@ -110,14 +111,14 @@ class AuthorAdminFeedsListTest(AdminTestCase):
         change_url = reverse("admin:planet_author_change", args=[author.pk])
         response = self.client.get(change_url)
         self.assertEqual(response.status_code, 200)
-        self.assertIn(post.feed.title.encode(), response.content)
+        self.assertContains(response, post.feed.title)
 
     def test_feeds_list_shows_no_feeds_message(self):
         author = AuthorFactory()
         change_url = reverse("admin:planet_author_change", args=[author.pk])
         response = self.client.get(change_url)
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"No feeds", response.content)
+        self.assertContains(response, "No feeds")
 
 
 class AdminUnsavedObjectDisplayTest(TestCase):
@@ -203,4 +204,4 @@ class PostAuthorDataAdminTest(AdminTestCase):
         list_url = reverse("admin:planet_postauthordata_changelist")
         response = self.client.get(list_url)
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Grace Hopper", response.content)
+        self.assertContains(response, "Grace Hopper")

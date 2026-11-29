@@ -4,8 +4,8 @@ from django.test import TestCase
 
 from planet.models import Blog, Feed
 
-from .factories import AuthorFactory, BlogFactory, FeedFactory, PostAuthorDataFactory, PostFactory
-from .mocks import _make_feed_data
+from tests.factories import AuthorFactory, BlogFactory, FeedFactory, PostAuthorDataFactory, PostFactory
+from tests.mocks import _make_feed_data
 
 
 class SlugTestCase(TestCase):

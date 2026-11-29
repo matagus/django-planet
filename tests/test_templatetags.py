@@ -2,7 +2,7 @@ from django.template import Context, Template
 from django.test import TestCase
 from django.utils import timezone
 
-from .factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
+from tests.factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
 
 
 class AuthorsForFeedTagTest(TestCase):

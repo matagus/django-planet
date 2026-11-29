@@ -5,7 +5,7 @@ from django.test import TestCase
 
 from planet.models import Post
 
-from .factories import DEFAULT_POSTS_PER_FEED, AuthorFactory, FeedWithPostsFactory, PostFactory
+from tests.factories import DEFAULT_POSTS_PER_FEED, AuthorFactory, FeedWithPostsFactory, PostFactory
 
 
 class AuthorFactoryTest(TestCase):
