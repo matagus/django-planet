@@ -22,7 +22,9 @@ class FeedFactory(DjangoModelFactory):
     class Meta:
         model = Feed
 
-    guid = factory.LazyFunction(uuid.uuid4)
+    # .hex is 32 chars, fitting Feed.guid's max_length; str(uuid4) is 36 and
+    # blows up on MySQL/Postgres (SQLite ignores max_length).
+    guid = factory.LazyFunction(lambda: uuid.uuid4().hex)
     title = factory.Sequence(lambda n: f"Feed-{n}")
     blog = factory.SubFactory(BlogFactory)
     url = factory.LazyAttribute(lambda obj: f"{obj.blog.url}feed-{obj.title}.rss")
