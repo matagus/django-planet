@@ -70,7 +70,7 @@ if DB_ENGINE == "sqlite3":
             "NAME": BASE_DIR / "db.sqlite3",
         }
     }
-else:
+else:  # pragma: no cover -- only exercised by the CI test-databases job
     DATABASES = {
         "default": {
             "ENGINE": f"django.db.backends.{DB_ENGINE}",

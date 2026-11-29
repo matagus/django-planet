@@ -162,7 +162,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -uplanet -pplanet"
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pplanet"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -193,7 +193,9 @@ jobs:
         env:
           DB_ENGINE: ${{ matrix.database }}
           DB_NAME: planet
-          DB_USER: planet
+          # MySQL's MYSQL_USER only gets grants on `planet`, not on the
+          # `test_planet` database Django creates, so connect as root there.
+          DB_USER: ${{ matrix.database == 'mysql' && 'root' || 'planet' }}
           DB_PASSWORD: planet
           DB_HOST: 127.0.0.1
           DB_PORT: ${{ matrix.database == 'postgresql' && '5432' || '3306' }}
