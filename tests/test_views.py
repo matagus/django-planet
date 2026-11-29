@@ -3,9 +3,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
+from .helpers import CanonicalURLAssertionsMixin
 
 
-class BlogViewsTest(TestCase):
+class BlogViewsTest(CanonicalURLAssertionsMixin, TestCase):
     def setUp(self):
         self.blog = BlogFactory(title="Blog-1")
         self.feed = FeedFactory(title="Feed-1", blog=self.blog, last_checked=timezone.now())
@@ -17,9 +18,7 @@ class BlogViewsTest(TestCase):
         self.assertQuerySetEqual(response.context["blogs_list"], [self.blog])
 
     def test_detail(self):
-        url = self.blog.get_absolute_url()
-        response = self.client.get(url.rsplit("/", 2)[0] + "/")  # pk-only URL redirects to the canonical one
-        self.assertRedirects(response, url, status_code=301)
+        url = self.assert_pk_only_url_redirects_to_canonical(self.blog)
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "planet/blogs/detail.html")
@@ -30,8 +29,15 @@ class BlogViewsTest(TestCase):
         )  # nonexistent pk
         self.assertContains(response, "Not Found", status_code=404)
 
+    def test_detail_ignores_the_slug_for_an_existing_pk(self):
+        """Views look objects up by pk only; a mismatched slug still renders (no redirect)."""
+        url = reverse("planet:blog-detail", kwargs={"blog_id": self.blog.pk, "slug": "wrong-slug"})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["blog"], self.blog)
 
-class FeedViewsTest(TestCase):
+
+class FeedViewsTest(CanonicalURLAssertionsMixin, TestCase):
     def setUp(self):
         self.feed = FeedWithPostsFactory(title="Feed-1", posts__size=1, last_checked=timezone.now())
 
@@ -42,9 +48,7 @@ class FeedViewsTest(TestCase):
         self.assertQuerySetEqual(response.context["feeds_list"], [self.feed])
 
     def test_detail(self):
-        url = self.feed.get_absolute_url()
-        response = self.client.get(url.rsplit("/", 2)[0] + "/")
-        self.assertRedirects(response, url, status_code=301)
+        url = self.assert_pk_only_url_redirects_to_canonical(self.feed)
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "planet/feeds/detail.html")
@@ -55,8 +59,15 @@ class FeedViewsTest(TestCase):
         )  # nonexistent pk
         self.assertContains(response, "Not Found", status_code=404)
 
+    def test_detail_ignores_the_slug_for_an_existing_pk(self):
+        """Views look objects up by pk only; a mismatched slug still renders (no redirect)."""
+        url = reverse("planet:feed-detail", kwargs={"feed_id": self.feed.pk, "slug": "wrong-slug"})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["feed"], self.feed)
 
-class PostViewsTest(TestCase):
+
+class PostViewsTest(CanonicalURLAssertionsMixin, TestCase):
     def setUp(self):
         self.post = PostFactory(title="Post-1")
 
@@ -67,9 +78,7 @@ class PostViewsTest(TestCase):
         self.assertQuerySetEqual(response.context["posts"], [self.post])
 
     def test_detail(self):
-        url = self.post.get_absolute_url()
-        response = self.client.get(url.rsplit("/", 2)[0] + "/")
-        self.assertRedirects(response, url, status_code=301)
+        url = self.assert_pk_only_url_redirects_to_canonical(self.post)
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "planet/posts/detail.html")
@@ -79,8 +88,15 @@ class PostViewsTest(TestCase):
         )  # nonexistent pk
         self.assertContains(response, "Not Found", status_code=404)
 
+    def test_detail_ignores_the_slug_for_an_existing_pk(self):
+        """Views look objects up by pk only; a mismatched slug still renders (no redirect)."""
+        url = reverse("planet:post-detail", kwargs={"post_id": self.post.pk, "slug": "wrong-slug"})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["post"], self.post)
 
-class AuthorViewsTest(TestCase):
+
+class AuthorViewsTest(CanonicalURLAssertionsMixin, TestCase):
     def setUp(self):
         self.author = AuthorFactory(name="Author-1")
         self.feed = FeedWithPostsFactory(posts__authors=[self.author])
@@ -92,9 +108,7 @@ class AuthorViewsTest(TestCase):
         self.assertQuerySetEqual(response.context["authors_list"], [self.author])
 
     def test_detail(self):
-        url = self.author.get_absolute_url()
-        response = self.client.get(url.rsplit("/", 2)[0] + "/")
-        self.assertRedirects(response, url, status_code=301)
+        url = self.assert_pk_only_url_redirects_to_canonical(self.author)
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "planet/authors/detail.html")
@@ -104,6 +118,13 @@ class AuthorViewsTest(TestCase):
             reverse("planet:author-detail", kwargs={"author_id": 99999, "slug": "wrong-slug"})
         )  # nonexistent pk
         self.assertContains(response, "Not Found", status_code=404)
+
+    def test_detail_ignores_the_slug_for_an_existing_pk(self):
+        """Views look objects up by pk only; a mismatched slug still renders (no redirect)."""
+        url = reverse("planet:author-detail", kwargs={"author_id": self.author.pk, "slug": "wrong-slug"})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["author"], self.author)
 
 
 class IndexViewTest(TestCase):
