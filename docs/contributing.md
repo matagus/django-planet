@@ -62,6 +62,10 @@ Standard list/detail views for blogs, feeds, posts, and authors, plus a search d
 
 ## Running Tests
 
+Tests use `tests/settings.py`, a minimal deployment-style configuration: `DEBUG=False` and a fast
+password hasher, so tests exercise the same error handling as production and stay quick. Guard rails
+for these choices live in `tests/test_settings.py`.
+
 ### With Hatch (recommended)
 
 ```bash
