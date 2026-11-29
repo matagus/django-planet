@@ -49,17 +49,28 @@ Load the template tags in any template:
 {% load planet_tags %}
 ```
 
-### Filters
+### Escaping Third-Party Content
 
-#### clean_html
-
-Cleans HTML content by extracting the readable article body using `readability-lxml`. Removes clutter like navigation, ads, and extraneous markup, returning just the main content.
+Feed titles, blog names and author names come from remote servers, so they are
+**untrusted input**. The bundled templates render them with Django's autoescaping,
+plus `striptags` where a title may legitimately contain markup:
 
 ```django
-{{ post.content|clean_html }}
+{{ post.title|striptags }}      {# strips tags, then escapes what's left #}
+{{ blog.title }}                {# plain autoescaped text #}
 ```
 
-Returns safe HTML (won't be escaped).
+!!! danger "Never mark feed-derived fields as safe"
+
+    Do not write `{{ post.title|safe }}` in your own overrides. A title such as
+    `Hello" onmouseover="…` breaks out of an HTML attribute, and
+    `Hello <img src=x onerror=…>` injects an element — both run JavaScript for
+    every visitor. This applies to `title`, `subtitle`, `name` and any other
+    field populated from a feed.
+
+Post **bodies** (`content`, `original_content`) are extracted with
+`readability-lxml`, which drops `<script>` and event-handler attributes, and are
+rendered with `|safe` so the article keeps its formatting.
 
 ### Simple Tags
 
@@ -219,6 +230,10 @@ page links out of the box. This requires `planet` before `pagination` in
 `INSTALLED_APPS` (see [Installation](installation.md#1-add-to-installed_apps)).
 To customize it, place your own `pagination/pagination.html` in your project's
 template directory (loaded before `APP_DIRS`).
+
+Out-of-range pages render an empty list with HTTP 200 unless you set
+`PAGINATION_INVALID_PAGE_RAISES_404 = True` — see
+[Pagination Settings](configuration.md#pagination-settings).
 
 ## Context Processor
 

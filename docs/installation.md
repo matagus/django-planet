@@ -94,6 +94,12 @@ MIDDLEWARE = [
 ]
 ```
 
+!!! tip "Return 404 for out-of-range pages"
+
+    On a public site, add `PAGINATION_INVALID_PAGE_RAISES_404 = True` so
+    `?page=999` returns a real 404 instead of an empty page with HTTP 200.
+    See [Pagination Settings](configuration.md#pagination-settings).
+
 ### 3. Add Context Processor
 
 Add the planet context processor to make `site`, `SITE_NAME`, `search_form`, and `PLANET_CONFIG` available in all templates:

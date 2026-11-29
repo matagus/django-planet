@@ -8,6 +8,10 @@ Add a feed using the management command:
 python manage.py planet_add_feed https://example.com/feed.xml
 ```
 
+The URL is validated first: unreachable URLs and non-feed responses are rejected
+with a `CommandError` before anything is written (see
+[planet_add_feed](#planet_add_feed)).
+
 This will:
 
 - Parse the feed and create a **Blog** entry if one doesn't already exist
@@ -136,6 +140,12 @@ python manage.py planet_add_feed <feed_url>
 ```
 
 Adds a new feed to the database. Creates the Blog (if it doesn't exist), Feed, Posts, and Authors.
+
+If the URL cannot be fetched, or answers with something that is not a usable feed
+(an HTML page, a login wall, …), the command exits with a `CommandError` naming the
+URL and creates nothing. Feeds with recoverable markup errors are still imported
+as long as they contain entries. Adding a URL that is already registered is a
+no-op and reports that the feed exists.
 
 ### planet_update_all_feeds
 
