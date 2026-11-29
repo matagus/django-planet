@@ -2,7 +2,7 @@ from django.template import Context, Template
 from django.test import TestCase
 from django.utils import timezone
 
-from .factories import AuthorFactory, FeedFactory, FeedWithPostsFactory, PostFactory
+from .factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
 
 
 class AuthorsForFeedTagTest(TestCase):
@@ -154,3 +154,92 @@ class AttrTagTest(TestCase):
         out = Template('{% load planet_tags %}{% attr obj "nope" %}').render(Context({"obj": object()}))
 
         self.assertEqual(out.strip(), "")
+
+
+class GetAuthorsForBlogTagTest(TestCase):
+    """{% get_authors_for_blog %} feeds the author list on the blog detail page."""
+
+    def render_tag(self, blog):
+        source = "{% load planet_tags %}{% get_authors_for_blog blog as authors %}{{ authors|join:',' }}"
+        return Template(source).render(Context({"blog": blog}))
+
+    def test_returns_authors_of_the_blogs_feeds(self):
+        author = AuthorFactory(name="Ada Lovelace")
+        feed = FeedWithPostsFactory(posts__size=1, posts__authors=[author])
+
+        # join renders each author via __str__: "name (email)".
+        self.assertEqual(self.render_tag(feed.blog), str(author))
+
+    def test_excludes_authors_of_other_blogs(self):
+        feed = FeedWithPostsFactory(posts__size=1, posts__authors=[AuthorFactory(name="Ada Lovelace")])
+        PostFactory(authors=[AuthorFactory(name="Grace Hopper")])  # different blog
+
+        out = self.render_tag(feed.blog)
+
+        self.assertIn("Ada Lovelace", out)
+        self.assertNotIn("Grace Hopper", out)
+
+    def test_blog_without_posts_yields_empty_list(self):
+        self.assertEqual(self.render_tag(BlogFactory()), "")
+
+
+class BlogsForAuthorTagTest(TestCase):
+    """{% blogs_for_author %} feeds the blog list on the author pages."""
+
+    def render_tag(self, author):
+        source = "{% load planet_tags %}{% blogs_for_author author as blogs %}{{ blogs|join:',' }}"
+        return Template(source).render(Context({"author": author}))
+
+    def test_returns_blogs_the_author_published_in(self):
+        author = AuthorFactory()
+        feed = FeedWithPostsFactory(posts__size=1, posts__authors=[author])
+
+        self.assertEqual(self.render_tag(author), str(feed.blog))
+
+    def test_deduplicates_blogs_with_multiple_posts(self):
+        author = AuthorFactory()
+        feed = FeedWithPostsFactory(posts__size=3, posts__authors=[author])
+
+        self.assertEqual(self.render_tag(author), str(feed.blog))
+
+    def test_excludes_blogs_of_other_authors(self):
+        author = AuthorFactory()
+        FeedWithPostsFactory(posts__size=1, posts__authors=[author])
+        other_feed = FeedWithPostsFactory(posts__size=1, posts__authors=[AuthorFactory()])
+
+        self.assertNotIn(str(other_feed.blog), self.render_tag(author))
+
+
+class PostTitlesTagTest(TestCase):
+    """{% post_titles %} builds the comma-separated meta description of list pages."""
+
+    def render_tag(self, posts, limit=None):
+        arg = "" if limit is None else f" {limit}"
+        source = "{% load planet_tags %}{% post_titles posts" + arg + " as titles %}{{ titles }}"
+        return Template(source).render(Context({"posts": posts}))
+
+    def test_joins_titles_with_commas(self):
+        feed = FeedWithPostsFactory(posts__size=2)
+        posts = feed.post_set.order_by("title")
+        expected = ", ".join(posts.values_list("title", flat=True))
+
+        self.assertEqual(self.render_tag(posts), expected)
+
+    def test_default_limit_is_five(self):
+        feed = FeedWithPostsFactory(posts__size=7)
+        posts = feed.post_set.order_by("title")
+        expected = ", ".join(posts.values_list("title", flat=True)[:5])
+
+        self.assertEqual(self.render_tag(posts), expected)
+
+    def test_explicit_limit_narrows_the_list(self):
+        feed = FeedWithPostsFactory(posts__size=4)
+        posts = feed.post_set.order_by("title")
+        expected = ", ".join(posts.values_list("title", flat=True)[:2])
+
+        self.assertEqual(self.render_tag(posts, limit=2), expected)
+
+    def test_empty_queryset_renders_empty_string(self):
+        feed = FeedFactory()
+
+        self.assertEqual(self.render_tag(feed.post_set.all()), "")
