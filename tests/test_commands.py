@@ -96,6 +96,22 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         feed.refresh_from_db()
         self.assertIsNotNone(feed.last_checked)
 
+    def test_bozo_feed_without_entries_is_skipped(self):
+        """A URL that answers 200 with a non-feed should log a warning and create nothing."""
+        feed = FeedFactory()
+        feed_data = _make_bozo_feed_data(href=feed.url)
+
+        with (
+            patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data),
+            self.assertLogs("planet.management.commands.planet_update_all_feeds", level="WARNING") as logs,
+        ):
+            call_command("planet_update_all_feeds")
+
+        self.assertIn("bozo error", logs.output[0])
+        self.assertEqual(Post.objects.count(), 0)
+        feed.refresh_from_db()
+        self.assertIsNone(feed.last_checked)
+
     def test_entry_with_no_url_is_skipped(self):
         """Entries that have no 'link' should be silently skipped."""
         feed = FeedFactory(last_checked=timezone.now())

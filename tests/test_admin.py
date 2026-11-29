@@ -1,8 +1,11 @@
+from django.contrib.admin.sites import AdminSite
+from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
-from planet.models import Blog, Feed
+from planet.admin import AuthorAdmin, FeedAdmin
+from planet.models import Author, Blog, Feed
 from tests.factories import FeedFactory, FeedWithPostsFactory, PostAuthorDataFactory, PostFactory, AuthorFactory
 
 
@@ -56,6 +59,33 @@ class FeedAdminAddViewTest(AdminTestCase):
         self.assertIn(b'name="url"', response.content)
 
 
+class FeedAdminChangeViewTest(AdminTestCase):
+    def test_post_change_saves_edited_fields(self):
+        """Saving an existing feed goes through the normal ModelAdmin save path."""
+        feed = FeedFactory(title="Old title", url="https://example.com/feed.xml")
+        change_url = reverse("admin:planet_feed_change", args=[feed.pk])
+        response = self.client.post(
+            change_url,
+            {
+                "title": "New title",
+                "url": feed.url,
+                "blog": feed.blog.pk,
+                "language": feed.language,
+                "etag": feed.etag or "",
+                "last_modified_0": "",
+                "last_modified_1": "",
+                "last_checked_0": "",
+                "last_checked_1": "",
+                "is_active": "on" if feed.is_active else "",
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        feed.refresh_from_db()
+        self.assertEqual(feed.title, "New title")
+        self.assertEqual(Feed.objects.count(), 1)
+
+
 class FeedAdminAuthorsListTest(AdminTestCase):
     def test_authors_list_shows_author_links(self):
         author = AuthorFactory(name="Ada Lovelace")
@@ -88,6 +118,22 @@ class AuthorAdminFeedsListTest(AdminTestCase):
         response = self.client.get(change_url)
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"No feeds", response.content)
+
+
+class AdminUnsavedObjectDisplayTest(TestCase):
+    """The readonly list displays render a placeholder for objects without a pk."""
+
+    def setUp(self):
+        self.request = RequestFactory().get("/")
+        self.request.user = AnonymousUser()
+
+    def test_authors_list_shows_placeholder_for_unsaved_feed(self):
+        model_admin = FeedAdmin(Feed, AdminSite())
+        self.assertEqual(model_admin.authors_list(Feed()), "-")
+
+    def test_feeds_list_shows_placeholder_for_unsaved_author(self):
+        model_admin = AuthorAdmin(Author, AdminSite())
+        self.assertEqual(model_admin.feeds_list(Author()), "-")
 
 
 class HasPostsFilterTest(AdminTestCase):
