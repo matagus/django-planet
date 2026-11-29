@@ -1,17 +1,16 @@
-# SOME DESCRIPTIVE TITLE.
-# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the PACKAGE package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+# Spanish translations for django-planet.
+# Copyright (C) django-planet contributors
+# This file is distributed under the same license as the django-planet package.
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: PACKAGE VERSION\n"
+"Project-Id-Version: django-planet\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-28 23:16+0000\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"Language: \n"
+"PO-Revision-Date: 2026-11-29 00:00+0000\n"
+"Last-Translator: Matias Agustin Mendez <matagus@gmail.com>\n"
+"Language-Team: Spanish <es@li.org>\n"
+"Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19,39 +18,33 @@ msgstr ""
 
 #: admin.py:19
 msgid "A feed with this URL already exists."
-msgstr ""
+msgstr "Ya existe un feed con esta URL."
 
 #: admin.py:31
-#, fuzzy
-#| msgid "Author"
 msgid "Author Name"
-msgstr "Author"
+msgstr "Nombre del autor"
 
 #: admin.py:45 models.py:98 templates/planet/feeds/detail.html:4
 #: templates/planet/feeds/detail.html:7 templates/planet/feeds/detail.html:8
 #: templates/planet/feeds/detail.html:25 templates/planet/feeds/list.html:28
 msgid "Feed"
-msgstr ""
+msgstr "Feed"
 
 #: admin.py:52
-#, fuzzy
-#| msgid "latest posts"
 msgid "has posts"
-msgstr "posts recientes"
+msgstr "tiene posts"
 
 #: admin.py:56
 msgid "Yes"
-msgstr ""
+msgstr "Sí"
 
 #: admin.py:56
 msgid "No"
-msgstr ""
+msgstr "No"
 
 #: admin.py:80
-#, fuzzy
-#| msgid "Feeds"
 msgid "Feed Status"
-msgstr "Feeds"
+msgstr "Estado"
 
 #: admin.py:81 admin.py:124 forms.py:9 models.py:227 templates/base.html:36
 #: templates/planet/authors/detail.html:21 templates/planet/authors/list.html:7
@@ -60,10 +53,8 @@ msgid "Authors"
 msgstr "Autores"
 
 #: admin.py:113
-#, fuzzy
-#| msgid "Authors"
 msgid "No authors"
-msgstr "Autores"
+msgstr "Sin autores"
 
 #: admin.py:134 admin.py:153 forms.py:10 models.py:99 templates/base.html:35
 #: templates/planet/feeds/detail.html:16 templates/planet/feeds/list.html:4
@@ -73,10 +64,8 @@ msgid "Feeds"
 msgstr "Feeds"
 
 #: admin.py:142
-#, fuzzy
-#| msgid "Feeds"
 msgid "No feeds"
-msgstr "Feeds"
+msgstr "Sin feeds"
 
 #: forms.py:7 models.py:182 templates/base.html:33
 #: templates/planet/feeds/detail.html:50 templates/planet/posts/list.html:20
@@ -92,23 +81,23 @@ msgstr "Blogs"
 
 #: management/commands/planet_add_feed.py:17
 msgid "Add a new feed to the database"
-msgstr ""
+msgstr "Agregar un nuevo feed a la base de datos"
 
 #: management/commands/planet_fetch_post_content.py:13
 msgid "Fetch and archive original content for posts where it is missing"
-msgstr ""
+msgstr "Obtener y archivar el contenido original de los posts que no lo tienen"
 
 #: management/commands/planet_fetch_post_content.py:16
 msgid "Only process posts from this feed ID"
-msgstr ""
+msgstr "Procesar solo los posts de este ID de feed"
 
 #: management/commands/planet_fetch_post_content.py:17
 msgid "Maximum number of posts to process"
-msgstr ""
+msgstr "Número máximo de posts a procesar"
 
 #: management/commands/planet_update_all_feeds.py:16
 msgid "Update all active feeds"
-msgstr ""
+msgstr "Actualizar todos los feeds activos"
 
 #: models.py:27
 msgid "title"
@@ -116,7 +105,7 @@ msgstr "título"
 
 #: models.py:28 models.py:72 models.py:168
 msgid "Url"
-msgstr "Url"
+msgstr "URL"
 
 #: models.py:29 models.py:145
 msgid "Date created"
@@ -138,89 +127,83 @@ msgstr "Subtítulo"
 
 #: models.py:78
 msgid "Rights"
-msgstr ""
+msgstr "Derechos"
 
 #: models.py:80 models.py:172
 msgid "Language"
-msgstr ""
+msgstr "Idioma"
 
 #: models.py:82
 msgid "Global Unique Identifier"
-msgstr ""
+msgstr "Identificador único global"
 
 #: models.py:85
 msgid "Etag"
-msgstr ""
+msgstr "Etag"
 
 #: models.py:87
 msgid "Last modified"
-msgstr ""
+msgstr "Última modificación"
 
 #: models.py:89
 msgid "Last checked"
-msgstr ""
+msgstr "Último check"
 
 #: models.py:92
 msgid "Is active"
-msgstr ""
+msgstr "Está activo"
 
 #: models.py:92
 msgid "If disabled, this feed will not be further updated."
-msgstr ""
+msgstr "Si se desactiva, este feed no se volverá a actualizar."
 
 #: models.py:144
 msgid "Is Contributor?"
-msgstr ""
+msgstr "¿Es colaborador?"
 
 #: models.py:148 models.py:149
 msgid "Post Author Data"
-msgstr ""
+msgstr "Post Author Data"
 
 #: models.py:156
 msgid "Contributor"
-msgstr ""
+msgstr "Colaborador"
 
 #: models.py:156 models.py:226 templates/planet/blogs/detail.html:38
 msgid "Author"
-msgstr "Author"
+msgstr "Autor"
 
 #: models.py:169
 msgid "Guid"
-msgstr ""
+msgstr "Guid"
 
 #: models.py:170
 msgid "Content"
-msgstr ""
+msgstr "Contenido"
 
 #: models.py:171
-#, fuzzy
-#| msgid "original entry"
 msgid "Original Content"
-msgstr "post original"
+msgstr "Contenido original"
 
 #: models.py:173
 msgid "Comments URL"
-msgstr ""
+msgstr "URL de comentarios"
 
 #: models.py:174
-#, fuzzy
-#| msgid "Published at"
 msgid "Date Published"
-msgstr "Publicado el"
+msgstr "Fecha de publicación"
 
 #: models.py:175
 msgid "Date Modified"
-msgstr ""
+msgstr "Fecha de modificación"
 
 #: models.py:176
-#, fuzzy
-#| msgid "Date created"
 msgid "Date Created"
 msgstr "Fecha de creación"
 
 #: models.py:181
 msgid "Post"
-msgstr ""
+msgstr "Post"
 
 #: models.py:219
 msgid "Name"
@@ -228,23 +211,23 @@ msgstr "Nombre"
 
 #: models.py:220
 msgid "Author email"
-msgstr ""
+msgstr "Email del autor"
 
 #: models.py:221
 msgid "Profile URL"
-msgstr ""
+msgstr "URL del perfil"
 
 #: templates/base.html:39 templates/base.html:45
 msgid "Search"
-msgstr ""
+msgstr "Buscar"
 
 #: templates/base.html:40
 msgid "Search for..."
-msgstr ""
+msgstr "Buscar..."
 
 #: templates/base.html:59
 msgid "Home"
-msgstr "Página Principal"
+msgstr "Inicio"
 
 #: templates/pagination/pagination.html:6
 msgid "Page navigation"
@@ -262,29 +245,27 @@ msgstr "siguiente"
 
 #: templates/planet/authors/detail.html:35
 msgid "Blog Info"
-msgstr "Información sobre este blog"
+msgstr "Información del blog"
 
 #: templates/planet/authors/detail.html:41
 msgid "Blog website"
-msgstr "Web"
+msgstr "Sitio web"
 
 #: templates/planet/authors/detail.html:42
 msgid "Link"
-msgstr "Enlace"
+msgstr "Link"
 
 #: templates/planet/authors/list.html:4
 msgid "Authors list"
-msgstr "Lista de Autores"
+msgstr "Lista de autores"
 
 #: templates/planet/authors/list.html:8
-#, fuzzy
-#| msgid "Authors talking about"
 msgid "Authors of blogs about Django"
-msgstr "Autores hablando sobre"
+msgstr "Autores de blogs sobre Django"
 
 #: templates/planet/authors/list.html:25
 msgid "Author:"
-msgstr "Author:"
+msgstr "Autor:"
 
 #: templates/planet/authors/list.html:30
 msgid "writes for:"
@@ -296,11 +277,14 @@ msgid ""
 "matagus/django-planet\" title=\"django-planet Powered\">django-planet</a> "
 "powered site"
 msgstr ""
+"Un sitio hecho con <a target=\"_blank\" class=\"text-success\" href=\"https://"
+"github.com/matagus/django-planet\" title=\"Hecho con django-planet\">django-"
+"planet</a>"
 
 #: templates/planet/blogs/detail.html:34 templates/planet/blogs/list.html:30
 #: templates/planet/feeds/detail.html:43 templates/planet/feeds/list.html:32
 msgid "web"
-msgstr "sitio web"
+msgstr "web"
 
 #: templates/planet/blogs/detail.html:35 templates/planet/blogs/list.html:30
 #: templates/planet/feeds/detail.html:44 templates/planet/feeds/list.html:33
@@ -309,19 +293,19 @@ msgstr "Visitar el blog original"
 
 #: templates/planet/blogs/detail.html:41
 msgid "See author profile and his/her blog posts"
-msgstr "Ver el perfil del author y sus posts"
+msgstr "Ver el perfil del autor y sus posts"
 
 #: templates/planet/blogs/list.html:4 templates/planet/blogs/list.html:8
 msgid "Blogs about Django"
-msgstr ""
+msgstr "Blogs sobre Django"
 
 #: templates/planet/blogs/list.html:25 templates/planet/blogs/list.html:33
 msgid "See the full list of posts from this blog"
-msgstr "Ver las lista de posts de este blog"
+msgstr "Ver la lista completa de posts de este blog"
 
 #: templates/planet/blogs/list.html:33 templates/planet/feeds/list.html:36
 msgid "browse"
-msgstr "navegar posts"
+msgstr "navegar"
 
 #: templates/planet/blogs/list.html:33 templates/planet/feeds/list.html:37
 msgid "latest posts"
@@ -329,71 +313,65 @@ msgstr "posts recientes"
 
 #: templates/planet/blogs/list.html:37
 msgid "feed"
-msgstr ""
+msgstr "feed"
 
 #: templates/planet/blogs/list.html:39 templates/planet/feeds/detail.html:40
 msgid "Subscribe to "
-msgstr ""
+msgstr "Suscribirse a "
 
 #: templates/planet/blogs/list.html:40
 msgid "RSS"
-msgstr ""
+msgstr "RSS"
 
 #: templates/planet/feeds/detail.html:36
 msgid "See details and posts for blog"
-msgstr ""
+msgstr "Ver detalles y posts del blog"
 
 #: templates/planet/feeds/detail.html:39
 msgid "RSS 2.0 Feed"
-msgstr ""
+msgstr "Feed RSS 2.0"
 
 #: templates/planet/feeds/detail.html:47
 msgid "Last Update"
-msgstr ""
+msgstr "Última actualización"
 
 #: templates/planet/feeds/list.html:7
 msgid "Feeds about Django"
-msgstr ""
+msgstr "Feeds sobre Django"
 
 #: templates/planet/feeds/list.html:8
-#, fuzzy
-#| msgid "See the list of blogs talking about this tag"
 msgid "Feeds of blogs talking about Django"
-msgstr "Ver la lista de blogs hablando sobre esta etiqueta"
+msgstr "Feeds de blogs que hablan sobre Django"
 
 #: templates/planet/feeds/list.html:23
 msgid "See the full list of post from this feed"
-msgstr ""
+msgstr "Ver la lista completa de posts de este feed"
 
 #: templates/planet/feeds/list.html:29
 msgid "Subscribe to this feed"
-msgstr ""
+msgstr "Suscribirse a este feed"
 
 #: templates/planet/feeds/list.html:37
 msgid "See the full list of posts from this feed"
-msgstr ""
+msgstr "Ver la lista completa de posts de este feed"
 
 #: templates/planet/posts/details.html:5
-#, fuzzy
-#| msgid "Read "
 msgid "Read more"
 msgstr "Leer más"
 
 #: templates/planet/posts/details.html:12
 msgid "Read an archived version of"
-msgstr "Leer la versión archivada de"
+msgstr "Leer una versión archivada de"
 
 #: templates/planet/posts/details.html:12
 msgid "[Archived Version]"
-msgstr "[Versión Archivada de este post]"
+msgstr "[Versión archivada]"
 
 #: templates/planet/posts/details.html:17
 msgid "Read "
-msgstr "Leer más"
+msgstr "Leer "
 
 #: templates/planet/posts/details.html:17
-#, fuzzy
-#| msgid "Read "
 msgid "Read More"
 msgstr "Leer más"
 
@@ -403,23 +381,19 @@ msgstr "publicado por"
 
 #: templates/planet/posts/full_details.html:9
 msgid "See all posts for this author"
-msgstr "Ver todos los posts de este author"
+msgstr "Ver todos los posts de este autor"
 
 #: templates/planet/posts/full_details.html:15
 msgid "in blog"
 msgstr "en el blog"
 
 #: templates/planet/posts/full_details.html:17
-#, fuzzy
-#| msgid "See all posts for this author"
 msgid "See all posts for this blog"
-msgstr "Ver todos los posts de este author"
+msgstr "Ver todos los posts de este blog"
 
 #: templates/planet/posts/full_details.html:23
-#, fuzzy
-#| msgid "published by"
 msgid "published date"
-msgstr "publicado por"
+msgstr "fecha de publicación"
 
 #: templates/planet/posts/full_details.html:27
 msgid "original entry"
@@ -427,7 +401,7 @@ msgstr "post original"
 
 #: templates/planet/posts/list.html:5
 msgid "Django Blogs Aggregator"
-msgstr ""
+msgstr "Agregador de blogs sobre Django"
 
 #: templates/planet/posts/list.html:11 templates/planet/posts/list.html:15
 #, python-format
@@ -435,15 +409,17 @@ msgid ""
 "%(site_name)s is a planet website aggregating the best Django blogs. Recent "
 "posts: %(titles)s"
 msgstr ""
+"%(site_name)s es un sitio planet que agrega los mejores blogs sobre Django. "
+"Posts recientes: %(titles)s"
 
 #: templates/planet/posts/list.html:14
 #, python-format
 msgid "%(site_name)s: Django-related news &amp; blogs aggregator"
-msgstr ""
+msgstr "%(site_name)s: agregador de noticias y blogs sobre Django"
 
 #: templates/planet/posts/list.html:26
 msgid "What's new in Django community blogs?"
-msgstr ""
+msgstr "¿Qué hay de nuevo en los blogs de la comunidad Django?"
 
 #: templatetags/planet_tags.py:56
 msgid "Authors for this feed"
@@ -451,8 +427,8 @@ msgstr "Autores de este feed"
 
 #: templatetags/planet_tags.py:67
 msgid "Recent Posts"
-msgstr ""
+msgstr "Posts recientes"
 
 #: templatetags/planet_tags.py:73
 msgid "Recently Added Blogs"
-msgstr ""
+msgstr "Blogs agregados recientemente"
