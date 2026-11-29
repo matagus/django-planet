@@ -1,0 +1,7 @@
+# Docs build dependencies for the gh-pages workflow (mhausenblas/mkdocs-deploy-gh-pages
+# installs this file inside its mkdocs-material container).
+# Keep in sync with the [project.optional-dependencies].docs extra in pyproject.toml.
+mkdocs
+mkdocs-material
+pygments
+pymdown-extensions
