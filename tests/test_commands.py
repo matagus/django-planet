@@ -9,7 +9,7 @@ from django.utils import timezone
 from planet.models import Blog, Feed, Post
 from planet.utils import md5_hash
 from tests.factories import FeedFactory, PostFactory
-from tests.helpers import mock_parse_feed
+from tests.helpers import mock_content_archiving, mock_parse_feed
 from tests.mocks import _make_bozo_feed_data, _make_feed_data, _make_unreachable_feed_data, make_entry
 
 
@@ -138,12 +138,9 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
             )
         ]
 
-        patched_config = {"FETCH_ORIGINAL_CONTENT": True, "FETCH_CONTENT_DELAY": 0}
         with (
             mock_parse_feed("planet_update_all_feeds", feed_data),
-            patch("planet.management.commands.planet_update_all_feeds.PLANET_CONFIG", patched_config),
-            patch("planet.managers.PLANET_CONFIG", patched_config),
-            patch("planet.models.fetch_post_content", return_value="<p>content</p>") as mock_fetch,
+            mock_content_archiving("planet_update_all_feeds") as mock_fetch,
         ):
             call_command("planet_update_all_feeds")
 
@@ -159,13 +156,11 @@ class UpdateAllFeedsRetryArchivingTest(TestCase):
         )
         self.feed_data = _make_feed_data()
         self.feed_data.entries = [make_entry(link=self.post.url, title="Known post")]
-        self.patched_config = {"FETCH_ORIGINAL_CONTENT": True, "FETCH_CONTENT_DELAY": 0}
 
     def test_retries_posts_missing_original_content_even_without_new_posts(self):
         with (
             mock_parse_feed("planet_update_all_feeds", self.feed_data),
-            patch("planet.management.commands.planet_update_all_feeds.PLANET_CONFIG", self.patched_config),
-            patch("planet.models.fetch_post_content", return_value="<p>retried</p>") as mock_fetch,
+            mock_content_archiving("planet_update_all_feeds", fetched="<p>retried</p>") as mock_fetch,
         ):
             call_command("planet_update_all_feeds")
 
@@ -296,13 +291,9 @@ class AddFeedCommandTestCase(TestCase):
         """With FETCH_ORIGINAL_CONTENT enabled, planet_add_feed archives content for the new posts."""
         feed_data = _make_feed_data()
         feed_data.entries = [make_entry(link="https://example.com/new", title="New Post")]
-        patched_config = {"FETCH_ORIGINAL_CONTENT": True, "FETCH_CONTENT_DELAY": 0}
-
         with (
             mock_parse_feed("planet_add_feed", feed_data),
-            patch("planet.management.commands.planet_add_feed.PLANET_CONFIG", patched_config),
-            patch("planet.managers.PLANET_CONFIG", patched_config),
-            patch("planet.models.fetch_post_content", return_value="<p>archived</p>") as mock_fetch,
+            mock_content_archiving("planet_add_feed", fetched="<p>archived</p>") as mock_fetch,
         ):
             call_command("planet_add_feed", "https://example.com/feed.xml")
 
