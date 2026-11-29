@@ -5,6 +5,7 @@ from django.test import TestCase
 
 from planet.backends import get_post_filter_backend
 from planet.backends.accept_all import AcceptAllBackend
+from planet.backends.base import BasePostFilterBackend
 from planet.backends.keyword import KeywordFilterBackend
 
 
@@ -118,6 +119,15 @@ class KeywordFilterBackendTest(TestCase):
 
         self.assertIsInstance(result, list)
         self.assertEqual([e.title for e in result], ["Python post"])
+
+
+class BasePostFilterBackendTest(TestCase):
+    def test_filter_entries_raises_not_implemented(self):
+        """The base backend is abstract: subclasses must implement filter_entries()."""
+        backend = BasePostFilterBackend()
+        feed = SimpleNamespace(url="http://example.com/feed")
+        with self.assertRaisesMessage(NotImplementedError, "Subclasses must implement filter_entries()"):
+            backend.filter_entries([make_entry("Entry 1")], feed)
 
 
 class GetPostFilterBackendTest(TestCase):
