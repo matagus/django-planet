@@ -61,18 +61,18 @@ Then include the URLs in your `urls.py`:
 path("", include("planet.urls")),
 ```
 
-→ [Full installation & configuration guide](https://django-planet.readthedocs.io/en/latest/installation/)
+→ [Full installation & configuration guide](https://django-planet.readthedocs.io/installation/)
 
 ## 📖 Documentation
 
-- [Installation & Configuration](https://django-planet.readthedocs.io/en/latest/installation/) — Setup, settings reference, and URL configuration
-- [Usage](https://django-planet.readthedocs.io/en/latest/usage/) — Adding feeds, updating feeds, built-in views, and search
-- [Models](https://django-planet.readthedocs.io/en/latest/models/) — Data model and relationships
-- [Templates & Template Tags](https://django-planet.readthedocs.io/en/latest/templates/) — Built-in templates and custom tags
-- [Admin Interface](https://django-planet.readthedocs.io/en/latest/admin/) — Managing content via Django admin
-- [Configuration Reference](https://django-planet.readthedocs.io/en/latest/configuration/) — All settings, post filtering backends, and logging
-- [Contributing](https://django-planet.readthedocs.io/en/latest/contributing/) — Development setup and contribution guide
-- [Demo & Screenshots](https://django-planet.readthedocs.io/en/latest/demo/) — Live demo and example project
+- [Installation & Configuration](https://django-planet.readthedocs.io/installation/) — Setup, settings reference, and URL configuration
+- [Usage](https://django-planet.readthedocs.io/usage/) — Adding feeds, updating feeds, built-in views, and search
+- [Models](https://django-planet.readthedocs.io/models/) — Data model and relationships
+- [Templates & Template Tags](https://django-planet.readthedocs.io/templates/) — Built-in templates and custom tags
+- [Admin Interface](https://django-planet.readthedocs.io/admin/) — Managing content via Django admin
+- [Configuration Reference](https://django-planet.readthedocs.io/configuration/) — All settings, post filtering backends, and logging
+- [Contributing](https://django-planet.readthedocs.io/contributing/) — Development setup and contribution guide
+- [Demo & Screenshots](https://django-planet.readthedocs.io/demo/) — Live demo and example project
 
 ## 🧪 Testing
 
@@ -81,7 +81,7 @@ hatch run test:test   # full suite
 hatch run test:cov    # with coverage
 ```
 
-See the [contributing guide](https://django-planet.readthedocs.io/en/latest/contributing/) for the full test matrix and setup instructions.
+See the [contributing guide](https://django-planet.readthedocs.io/contributing/) for the full test matrix and setup instructions.
 
 ## 📄 License
 
