@@ -1,5 +1,5 @@
 from io import StringIO
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -35,6 +35,43 @@ class UpdateAllFeedsMetadataTest(TestCase):
 
         feed.refresh_from_db()
         self.assertEqual(feed.title, "Existing Title")
+
+
+class UpdateAllFeedsConditionalGetTest(TestCase):
+    """The command must forward each feed's stored validators to parse_feed()."""
+
+    def test_stored_etag_and_last_modified_are_forwarded(self):
+        modified = timezone.now()
+        feed = FeedFactory(etag="stored-etag", last_modified=modified)
+
+        with mock_parse_feed("planet_update_all_feeds", _make_feed_data()) as mock_parse:
+            call_command("planet_update_all_feeds")
+
+        mock_parse.assert_called_once_with(feed.url, etag="stored-etag", modified=modified)
+
+    def test_feed_without_validators_passes_none(self):
+        feed = FeedFactory(etag=None, last_modified=None)
+
+        with mock_parse_feed("planet_update_all_feeds", _make_feed_data()) as mock_parse:
+            call_command("planet_update_all_feeds")
+
+        mock_parse.assert_called_once_with(feed.url, etag=None, modified=None)
+
+    def test_each_active_feed_is_parsed_with_its_own_url_and_validators(self):
+        first = FeedFactory(etag="etag-1")
+        second = FeedFactory(etag="etag-2")
+        FeedFactory(is_active=False)  # inactive feeds must not be fetched
+
+        with mock_parse_feed("planet_update_all_feeds", _make_feed_data()) as mock_parse:
+            call_command("planet_update_all_feeds")
+
+        self.assertEqual(
+            mock_parse.call_args_list,
+            [
+                call(first.url, etag="etag-1", modified=None),
+                call(second.url, etag="etag-2", modified=None),
+            ],
+        )
 
 
 class UpdateAllFeedsErrorHandlingTest(TestCase):
@@ -144,7 +181,7 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         ):
             call_command("planet_update_all_feeds")
 
-        self.assertEqual(mock_fetch.call_count, Post.objects.count())
+        self.assertEqual(mock_fetch.call_args_list, [call(entry_url)])
         self.assertEqual(Post.objects.filter(original_content="<p>content</p>").count(), Post.objects.count())
 
 
@@ -177,7 +214,8 @@ class FetchPostContentCommandTest(TestCase):
         with patch("planet.models.fetch_post_content", return_value="<p>new</p>") as mock_fetch:
             call_command("planet_fetch_post_content")
 
-        self.assertEqual(mock_fetch.call_count, 2)
+        # The command does not promise an order, only which posts get fetched.
+        self.assertCountEqual(mock_fetch.call_args_list, [call(post.url) for post in missing])
         for post in missing:
             post.refresh_from_db()
             self.assertEqual(post.original_content, "<p>new</p>")
@@ -192,7 +230,9 @@ class FetchPostContentCommandTest(TestCase):
         with patch("planet.models.fetch_post_content", return_value="x") as mock_fetch:
             call_command("planet_fetch_post_content", feed=feed.pk, limit=2)
 
-        self.assertEqual(mock_fetch.call_count, 2)
+        fetched_urls = {c.args[0] for c in mock_fetch.call_args_list}
+        self.assertEqual(len(fetched_urls), 2)
+        self.assertTrue(fetched_urls <= set(Post.objects.for_feed(feed).values_list("url", flat=True)))
         self.assertEqual(Post.objects.for_feed(feed).filter(original_content="x").count(), 2)
 
     def test_nonexistent_feed_id_processes_nothing(self):
@@ -218,10 +258,11 @@ class FetchPostContentCommandTest(TestCase):
     def test_reports_processed_and_total_counts(self):
         PostFactory.create_batch(size=2)
 
-        with patch("planet.models.fetch_post_content", return_value="x"):
+        with patch("planet.models.fetch_post_content", return_value="x") as mock_fetch:
             out = StringIO()
             call_command("planet_fetch_post_content", limit=1, stdout=out)
 
+        mock_fetch.assert_called_once()  # limit=1 must fetch exactly one post
         self.assertIn("Done: fetched content for 1/1 posts.", out.getvalue())
 
     def test_sleeps_between_requests_when_delay_set(self):
@@ -246,7 +287,7 @@ class AddFeedCommandTestCase(TestCase):
         feed_data.href = url
         feed_data.feed["id"] = "urn:something:different"
 
-        with mock_parse_feed("planet_add_feed", feed_data):
+        with mock_parse_feed("planet_add_feed", feed_data) as mock_parse:
             call_command("planet_add_feed", url)
             self.assertEqual(Feed.objects.count(), 1)
 
@@ -258,6 +299,7 @@ class AddFeedCommandTestCase(TestCase):
         self.assertTrue(any("already exists" in line for line in cm.output))
         self.assertIn("already exists", out.getvalue())
         self.assertEqual(Feed.objects.count(), 1)
+        self.assertEqual(mock_parse.call_args_list, [call(url), call(url)])
 
     def test_add_feed_skips_entries_whose_url_already_exists(self):
         """planet_add_feed skips entries whose URL already exists in another feed, without raising."""

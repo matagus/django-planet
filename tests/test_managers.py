@@ -1,5 +1,5 @@
 import warnings
-from unittest.mock import MagicMock, PropertyMock, patch
+from unittest.mock import call, patch
 from urllib.parse import urlparse
 
 from django.test import TestCase
@@ -392,8 +392,10 @@ class PostFetchOriginalContentTestCase(TestCase):
     def test_model_method_stores_none_when_fetch_fails(self):
         post = PostFactory()
 
-        with patch("planet.models.fetch_post_content", return_value=None):
+        with patch("planet.models.fetch_post_content", return_value=None) as mock_fetch:
             self.assertIsNone(post.fetch_original_content())
+
+        mock_fetch.assert_called_once_with(post.url)
 
         post.refresh_from_db()
         self.assertIsNone(post.original_content)
@@ -405,7 +407,8 @@ class PostFetchOriginalContentTestCase(TestCase):
             processed = Post.objects.for_feed(feed).fetch_original_content()
 
         self.assertEqual(processed, 2)
-        self.assertEqual(mock_fetch.call_count, 2)
+        posts = list(Post.objects.for_feed(feed))
+        self.assertEqual(mock_fetch.call_args_list, [call(post.url) for post in posts])
         self.assertEqual(Post.objects.for_feed(feed).filter(original_content="x").count(), 2)
 
     def test_queryset_method_sleeps_between_requests_when_delay_set(self):

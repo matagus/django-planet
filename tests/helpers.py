@@ -15,13 +15,17 @@ def mock_parse_feed(command, feed_data=None, *, side_effect=None):
     Commands do ``from planet.utils import parse_feed``, so the patch must
     target the command module's namespace, not planet.utils. Pass either a
     ``feed_data`` result or a ``side_effect`` exception, never both.
+
+    The patch uses ``autospec=True`` so calls with arguments that the real
+    ``parse_feed`` signature would reject fail the test, and the yielded mock
+    records calls for ``assert_called_once_with(...)`` checks.
     """
     if (feed_data is None) == (side_effect is None):
         raise TypeError("pass exactly one of feed_data or side_effect")
     target = f"planet.management.commands.{command}.parse_feed"
     if side_effect is not None:
-        return patch(target, side_effect=side_effect)
-    return patch(target, return_value=feed_data)
+        return patch(target, autospec=True, side_effect=side_effect)
+    return patch(target, autospec=True, return_value=feed_data)
 
 
 @contextmanager
@@ -44,7 +48,7 @@ def mock_content_archiving(*commands, fetched="<p>content</p>", delay=0):
         for command in commands:
             stack.enter_context(patch(f"planet.management.commands.{command}.PLANET_CONFIG", config))
         stack.enter_context(patch("planet.managers.PLANET_CONFIG", config))
-        yield stack.enter_context(patch("planet.models.fetch_post_content", return_value=fetched))
+        yield stack.enter_context(patch("planet.models.fetch_post_content", autospec=True, return_value=fetched))
 
 
 class CanonicalURLAssertionsMixin:

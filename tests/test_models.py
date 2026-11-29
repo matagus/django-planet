@@ -95,7 +95,17 @@ class FeedMarkCheckedTestCase(TestCase):
         with patch.object(Feed, "save", autospec=True) as mock_save:
             feed.mark_checked()
 
-        self.assertEqual(mock_save.call_args.kwargs["update_fields"], ["last_checked"])
+        mock_save.assert_called_once_with(feed, update_fields=["last_checked"])
+
+    def test_with_feed_data_only_last_checked_and_etag_are_saved(self):
+        feed = FeedFactory(title="Stored Title")
+        feed.title = "Unsaved Edit"
+        feed_data = _make_feed_data()
+
+        with patch.object(Feed, "save", autospec=True) as mock_save:
+            feed.mark_checked(feed_data)
+
+        mock_save.assert_called_once_with(feed, update_fields=["last_checked", "etag"])
 
 
 class FeedUpdateMetadataTestCase(TestCase):
@@ -113,6 +123,14 @@ class FeedUpdateMetadataTestCase(TestCase):
         self.assertEqual(self.feed.subtitle, "A tagline")
         self.assertEqual(self.feed.rights, "CC-BY")
         self.assertEqual(self.feed.language, "en")  # normalized
+
+    def test_only_the_metadata_fields_are_saved(self):
+        feed_data = _make_feed_data(title="Real Title")
+
+        with patch.object(Feed, "save", autospec=True) as mock_save:
+            self.feed.update_metadata(feed_data)
+
+        mock_save.assert_called_once_with(self.feed, update_fields=["title", "subtitle", "rights", "language"])
 
     def test_license_is_used_when_rights_is_missing(self):
         feed_data = _make_feed_data()
@@ -160,3 +178,12 @@ class BlogUpdateMetadataTestCase(TestCase):
             blog.update_metadata(feed_data)
 
         mock_save.assert_not_called()
+
+    def test_only_the_title_field_is_saved(self):
+        blog = BlogFactory(title="example.com")
+        feed_data = _make_feed_data(title="Real Blog Title")
+
+        with patch.object(Blog, "save", autospec=True) as mock_save:
+            blog.update_metadata(feed_data)
+
+        mock_save.assert_called_once_with(blog, update_fields=["title"])
