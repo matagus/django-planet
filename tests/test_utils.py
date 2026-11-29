@@ -6,18 +6,13 @@ from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from planet.utils import fetch_post_content, md5_hash, normalize_language, parse_feed, to_datetime
+from tests.mocks import _make_feed_data
 
 
 class ParseFeedTest(TestCase):
-    def _make_result(self):
-        result = MagicMock()
-        result.entries = []
-        result.status = 200
-        return result
-
     @patch("planet.utils.feedparser.parse")
     def test_no_etag_no_modified(self, mock_parse):
-        mock_parse.return_value = self._make_result()
+        mock_parse.return_value = _make_feed_data()
         parse_feed("https://example.com/feed.xml")
         _, kwargs = mock_parse.call_args
         self.assertNotIn("etag", kwargs)
@@ -25,7 +20,7 @@ class ParseFeedTest(TestCase):
 
     @patch("planet.utils.feedparser.parse")
     def test_with_etag(self, mock_parse):
-        mock_parse.return_value = self._make_result()
+        mock_parse.return_value = _make_feed_data()
         parse_feed("https://example.com/feed.xml", etag="abc123")
         _, kwargs = mock_parse.call_args
         self.assertEqual(kwargs["etag"], "abc123")
@@ -33,7 +28,7 @@ class ParseFeedTest(TestCase):
 
     @patch("planet.utils.feedparser.parse")
     def test_with_modified_only(self, mock_parse):
-        mock_parse.return_value = self._make_result()
+        mock_parse.return_value = _make_feed_data()
         parse_feed("https://example.com/feed.xml", modified="Mon, 01 Jan 2024 00:00:00 GMT")
         _, kwargs = mock_parse.call_args
         self.assertEqual(kwargs["modified"], "Mon, 01 Jan 2024 00:00:00 GMT")
@@ -42,7 +37,7 @@ class ParseFeedTest(TestCase):
     @patch("planet.utils.feedparser.parse")
     def test_etag_takes_precedence_over_modified(self, mock_parse):
         """When both validators are known, only the etag is sent as a conditional header."""
-        mock_parse.return_value = self._make_result()
+        mock_parse.return_value = _make_feed_data()
         parse_feed("https://example.com/feed.xml", etag="abc123", modified="Mon, 01 Jan 2024 00:00:00 GMT")
         _, kwargs = mock_parse.call_args
         self.assertEqual(kwargs["etag"], "abc123")
@@ -50,7 +45,7 @@ class ParseFeedTest(TestCase):
 
     @patch("planet.utils.feedparser.parse")
     def test_returns_parsed_result(self, mock_parse):
-        result = self._make_result()
+        result = _make_feed_data()
         mock_parse.return_value = result
         self.assertIs(parse_feed("https://example.com/feed.xml"), result)
 
