@@ -2,11 +2,11 @@
 {% load i18n planet_tags %}
 
 {% block head_title %}
-  {{ post.title|safe }} :: {{ site.name }}
+  {{ post.title|striptags }} :: {{ site.name }}
 {% endblock %}
 
 {% block extra_head %}
-    <meta name="title" content="{{ post.title|safe }} :: {{ site.name }}" />
+    <meta name="title" content="{{ post.title|striptags }} :: {{ site.name }}" />
     <meta name="description" content="{% get_first_paragraph post.content as description %}{{ description }}" />
     <meta name="robots" content="noindex, follow" />
     <link rel="canonical" href="//{{ site.domain }}{{ post.get_absolute_url }}"/>
@@ -16,7 +16,7 @@
     {% include "planet/blocks/breadcrumb_blog.html" with blog=post.feed.blog %}
 {% endblock %}
 {% block breadcrumb_detail %}
-    <li class="breadcrumb-item active" aria-current="page">{{ post.title|safe }}</li>
+    <li class="breadcrumb-item active" aria-current="page">{{ post.title|striptags }}</li>
 {% endblock %}
 
 {% block content %}

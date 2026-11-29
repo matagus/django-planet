@@ -142,3 +142,56 @@ class BlogBreadcrumbPartialTest(TestCase):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertTemplateNotUsed(response, "planet/blocks/breadcrumb_blog.html")
+
+
+class PostTitleEscapingTest(TestCase):
+    """Feed titles are third-party input: they must never reach the page as live markup.
+
+    A title can break out of an HTML attribute (``title="…"``) or inject a tag, so
+    every rendering of ``post.title`` has to be escaped. Bodies are already scrubbed
+    by readability; titles are not.
+    """
+
+    # Closes the surrounding title="…" attribute and adds an event handler.
+    ATTRIBUTE_PAYLOAD = 'QA" onmouseover="alert(1)'
+    # Injects an element that runs script when its image fails to load.
+    TAG_PAYLOAD = 'QA <img src=x onerror="alert(1)"> post'
+
+    def test_list_view_escapes_title_in_link_attributes(self):
+        PostFactory(title=self.ATTRIBUTE_PAYLOAD)
+        response = self.client.get("/posts/")
+        content = response.content.decode()
+        self.assertNotIn('onmouseover="alert(1)"', content)
+        self.assertIn("QA&quot; onmouseover=&quot;alert(1)", content)
+
+    def test_list_view_escapes_title_in_heading(self):
+        PostFactory(title=self.TAG_PAYLOAD)
+        response = self.client.get("/posts/")
+        content = response.content.decode()
+        self.assertNotIn('title="Read  QA <img', content)  # "Read More" button
+        self.assertIn("QA &lt;img src=x", content)
+
+    def test_detail_view_escapes_title_everywhere(self):
+        post = PostFactory(title=self.TAG_PAYLOAD)
+        response = self.client.get(post.get_absolute_url())
+        content = response.content.decode()
+        self.assertNotIn("<img src=x", content)
+        # Sinks that strip tags render the title without the injected element...
+        for sink in ("<title>", '<meta name="title"', "breadcrumb-item active", "<h1>", "original entry"):
+            with self.subTest(sink=sink):
+                self.assertIn(sink, content)
+        self.assertEqual(content.count("QA  post"), 5)
+        # ...and the sidebar keeps it as escaped text.
+        self.assertIn("QA &lt;img src=x", content)
+
+    def test_blog_and_feed_detail_views_escape_post_titles(self):
+        feed = FeedWithPostsFactory(posts__size=1, posts__title=self.ATTRIBUTE_PAYLOAD)
+        for url in (feed.blog.get_absolute_url(), feed.get_absolute_url()):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertNotIn('onmouseover="alert(1)"', response.content.decode())
+
+    def test_plain_titles_are_unchanged(self):
+        post = PostFactory(title="Release notes & what's new")
+        response = self.client.get(post.get_absolute_url())
+        self.assertInHTML("<h1>Release notes &amp; what&#x27;s new</h1>", response.content.decode())

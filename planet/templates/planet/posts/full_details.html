@@ -1,6 +1,6 @@
 {% load i18n %}
 <div class="date">{{ post.date_published|date }}</div>
-<h1>{{ post.title|striptags|safe }}</h1>
+<h1>{{ post.title|striptags }}</h1>
 <div class="table-responsive px-0">
     <table class="blog details table table-bordered mb-4">
         {% for author in post.authors.all %}
@@ -25,7 +25,7 @@
         </tr>
         <tr>
             <th>{% trans 'original entry' %}</th>
-            <td><a class="text-success text-decoration-none" href="{{ post.url }}">{{ post.title|safe }}</a>
+            <td><a class="text-success text-decoration-none" href="{{ post.url }}">{{ post.title|striptags }}</a>
         </tr>
     </table>
 </div>
