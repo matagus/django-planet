@@ -15,7 +15,9 @@ class ParseFeedTest(TestCase):
     def test_no_etag_no_modified(self, mock_parse):
         mock_parse.return_value = _make_feed_data()
         parse_feed("https://example.com/feed.xml")
-        _, kwargs = mock_parse.call_args
+        args, kwargs = mock_parse.call_args
+        self.assertEqual(args, ("https://example.com/feed.xml",))
+        self.assertEqual(kwargs["agent"], PLANET_CONFIG["USER_AGENT"])
         self.assertNotIn("etag", kwargs)
         self.assertNotIn("modified", kwargs)
 

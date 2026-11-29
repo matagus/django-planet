@@ -214,7 +214,8 @@ class FetchPostContentCommandTest(TestCase):
         with patch("planet.models.fetch_post_content", return_value="<p>new</p>") as mock_fetch:
             call_command("planet_fetch_post_content")
 
-        self.assertEqual(mock_fetch.call_count, 2)
+        # The command does not promise an order, only which posts get fetched.
+        self.assertCountEqual(mock_fetch.call_args_list, [call(post.url) for post in missing])
         for post in missing:
             post.refresh_from_db()
             self.assertEqual(post.original_content, "<p>new</p>")
@@ -229,7 +230,9 @@ class FetchPostContentCommandTest(TestCase):
         with patch("planet.models.fetch_post_content", return_value="x") as mock_fetch:
             call_command("planet_fetch_post_content", feed=feed.pk, limit=2)
 
-        self.assertEqual(mock_fetch.call_count, 2)
+        fetched_urls = {c.args[0] for c in mock_fetch.call_args_list}
+        self.assertEqual(len(fetched_urls), 2)
+        self.assertTrue(fetched_urls <= set(Post.objects.for_feed(feed).values_list("url", flat=True)))
         self.assertEqual(Post.objects.for_feed(feed).filter(original_content="x").count(), 2)
 
     def test_nonexistent_feed_id_processes_nothing(self):

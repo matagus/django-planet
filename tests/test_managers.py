@@ -1,5 +1,5 @@
 import warnings
-from unittest.mock import MagicMock, PropertyMock, patch
+from unittest.mock import call, patch
 from urllib.parse import urlparse
 
 from django.test import TestCase
@@ -405,7 +405,8 @@ class PostFetchOriginalContentTestCase(TestCase):
             processed = Post.objects.for_feed(feed).fetch_original_content()
 
         self.assertEqual(processed, 2)
-        self.assertEqual(mock_fetch.call_count, 2)
+        posts = list(Post.objects.for_feed(feed))
+        self.assertEqual(mock_fetch.call_args_list, [call(post.url) for post in posts])
         self.assertEqual(Post.objects.for_feed(feed).filter(original_content="x").count(), 2)
 
     def test_queryset_method_sleeps_between_requests_when_delay_set(self):
