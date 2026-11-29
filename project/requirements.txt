@@ -6,4 +6,4 @@ django-planet==1.1.1
 feedparser==6.0.12
 gunicorn==23.0.0
 ipython==8.10.0
-whitenoise==6.11.0
+whitenoise==6.12.0
