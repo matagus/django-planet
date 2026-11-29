@@ -4,6 +4,6 @@ django-extensions==4.1
 django-pagination-py3==1.2.0
 django-planet==1.1.1
 feedparser==6.0.12
-gunicorn==23.0.0
+gunicorn==27.0.1
 ipython==8.10.0
 whitenoise==6.11.0
