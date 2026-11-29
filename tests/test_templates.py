@@ -2,7 +2,7 @@ from django.template import RequestContext, Template
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
-from .factories import AuthorFactory, FeedFactory, FeedWithPostsFactory, PostAuthorDataFactory, PostFactory
+from tests.factories import AuthorFactory, FeedFactory, FeedWithPostsFactory, PostAuthorDataFactory, PostFactory
 
 
 class PostListPartialTest(TestCase):

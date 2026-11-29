@@ -5,8 +5,8 @@ from urllib.parse import urlparse
 from django.test import TestCase
 from django.utils import timezone
 
-from .factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
-from .mocks import _make_entry_data, _make_feed_data
+from tests.factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
+from tests.mocks import _make_entry_data, _make_feed_data
 from planet.models import Blog, Feed, Post, Author
 from planet.utils import md5_hash
 

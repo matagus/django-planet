@@ -2,8 +2,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
-from .helpers import CanonicalURLAssertionsMixin
+from tests.factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
+from tests.helpers import CanonicalURLAssertionsMixin
 
 
 class BlogViewsTest(CanonicalURLAssertionsMixin, TestCase):
