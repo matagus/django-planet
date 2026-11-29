@@ -58,6 +58,32 @@ def _make_entry_data(link="", title="", authors=None, author=""):
     return MockEntryData()
 
 
+def mock_http_response(body=b"", charset="utf-8"):
+    """Mock the urlopen() context-manager response for fetch_post_content().
+
+    ``charset=None`` models a response without a Content-Type charset, which
+    makes the fetcher fall back to utf-8.
+    """
+    response = MagicMock()
+    response.read.return_value = body if isinstance(body, bytes) else body.encode("utf-8")
+    response.headers.get_content_charset.return_value = charset
+    response.__enter__.return_value = response
+    response.__exit__.return_value = False
+    return response
+
+
+def make_entry(link="https://example.com/post", title="", authors=None, **extra):
+    """A plain-dict feedparser entry, as the management commands consume them.
+
+    Defaults to a valid entry URL; pass ``link=""`` for the skip paths and an
+    explicit URL whenever a test asserts on it. The commands read entries with
+    ``.get()`` only, so a dict is enough; ``_make_entry_data()`` models the
+    attribute-access paths of the managers instead. Extra keys (e.g.
+    ``summary``, ``published_parsed``) pass through.
+    """
+    return {"link": link, "title": title, "authors": authors if authors is not None else [], **extra}
+
+
 def _make_unreachable_feed_data(exception=None):
     """Mock the feedparser result of a fetch that never reached the server.
 

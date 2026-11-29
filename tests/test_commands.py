@@ -9,7 +9,8 @@ from django.utils import timezone
 from planet.models import Blog, Feed, Post
 from planet.utils import md5_hash
 from tests.factories import FeedFactory, PostFactory
-from tests.mocks import _make_bozo_feed_data, _make_feed_data, _make_unreachable_feed_data
+from tests.helpers import mock_content_archiving, mock_parse_feed
+from tests.mocks import _make_bozo_feed_data, _make_feed_data, _make_unreachable_feed_data, make_entry
 
 
 class UpdateAllFeedsMetadataTest(TestCase):
@@ -18,7 +19,7 @@ class UpdateAllFeedsMetadataTest(TestCase):
         feed = FeedFactory(title="example.com", last_checked=None)
         feed_data = _make_feed_data(title="Real Feed Title")
 
-        with patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_update_all_feeds", feed_data):
             call_command("planet_update_all_feeds")
 
         feed.refresh_from_db()
@@ -29,7 +30,7 @@ class UpdateAllFeedsMetadataTest(TestCase):
         feed = FeedFactory(title="Existing Title", last_checked=timezone.now())
         feed_data = _make_feed_data(title="New Title From Feed")
 
-        with patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_update_all_feeds", feed_data):
             call_command("planet_update_all_feeds")
 
         feed.refresh_from_db()
@@ -40,10 +41,7 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
     def test_fetch_exception_is_caught_and_continues(self):
         """A feed that raises during parse_feed should not abort the whole run."""
         FeedFactory()
-        with patch(
-            "planet.management.commands.planet_update_all_feeds.parse_feed",
-            side_effect=Exception("connection error"),
-        ):
+        with mock_parse_feed("planet_update_all_feeds", side_effect=Exception("connection error")):
             # Should not raise
             call_command("planet_update_all_feeds")
 
@@ -53,7 +51,7 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         feed_data = _make_feed_data()
         feed_data.status = 304
 
-        with patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_update_all_feeds", feed_data):
             call_command("planet_update_all_feeds")
 
         self.assertEqual(Post.objects.count(), 0)
@@ -66,7 +64,7 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         feed_data = _make_bozo_feed_data(href=feed.url)
 
         with (
-            patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data),
+            mock_parse_feed("planet_update_all_feeds", feed_data),
             self.assertLogs("planet.management.commands.planet_update_all_feeds", level="WARNING") as logs,
         ):
             call_command("planet_update_all_feeds")
@@ -80,9 +78,9 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         """Entries that have no 'link' should be silently skipped."""
         feed = FeedFactory(last_checked=timezone.now())
         feed_data = _make_feed_data()
-        feed_data.entries = [{"title": "No URL entry", "link": ""}]
+        feed_data.entries = [make_entry(link="", title="No URL entry")]
 
-        with patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_update_all_feeds", feed_data):
             call_command("planet_update_all_feeds")
 
         self.assertEqual(Post.objects.count(), 0)
@@ -95,9 +93,9 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         existing_feed = FeedFactory(is_active=False)
         PostFactory(feed=existing_feed, url=existing_url, guid=md5_hash(existing_url))
         feed_data = _make_feed_data()
-        feed_data.entries = [{"link": existing_url, "title": "Duplicate Post", "authors": []}]
+        feed_data.entries = [make_entry(link=existing_url, title="Duplicate Post")]
 
-        with patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_update_all_feeds", feed_data):
             call_command("planet_update_all_feeds")
 
         self.assertEqual(Post.objects.count(), 1)
@@ -111,12 +109,12 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         PostFactory(feed=FeedFactory(is_active=False), url=existing_url, guid=md5_hash(existing_url))
         feed_data = _make_feed_data()
         feed_data.entries = [
-            {"link": "", "title": "No URL entry", "authors": []},
-            {"link": existing_url, "title": "Duplicate Post", "authors": []},
-            {"link": "https://example.com/valid", "title": "Valid Post", "authors": []},
+            make_entry(link="", title="No URL entry"),
+            make_entry(link=existing_url, title="Duplicate Post"),
+            make_entry(link="https://example.com/valid", title="Valid Post"),
         ]
 
-        with patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_update_all_feeds", feed_data):
             call_command("planet_update_all_feeds")
 
         self.assertEqual(Post.objects.for_feed(feed).count(), 1)
@@ -130,23 +128,19 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         entry_url = "https://example.com/new-post"
         feed_data = _make_feed_data()
         feed_data.entries = [
-            {
-                "link": entry_url,
-                "title": "New Post",
-                "summary": "content",
-                "published_parsed": None,
-                "tags": [],
-                "authors": [],
-                "author_detail": None,
-            }
+            make_entry(
+                link=entry_url,
+                title="New Post",
+                summary="content",
+                published_parsed=None,
+                tags=[],
+                author_detail=None,
+            )
         ]
 
-        patched_config = {"FETCH_ORIGINAL_CONTENT": True, "FETCH_CONTENT_DELAY": 0}
         with (
-            patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data),
-            patch("planet.management.commands.planet_update_all_feeds.PLANET_CONFIG", patched_config),
-            patch("planet.managers.PLANET_CONFIG", patched_config),
-            patch("planet.models.fetch_post_content", return_value="<p>content</p>") as mock_fetch,
+            mock_parse_feed("planet_update_all_feeds", feed_data),
+            mock_content_archiving("planet_update_all_feeds") as mock_fetch,
         ):
             call_command("planet_update_all_feeds")
 
@@ -161,14 +155,12 @@ class UpdateAllFeedsRetryArchivingTest(TestCase):
             feed=self.feed, url="https://example.com/known", guid=md5_hash("https://example.com/known")
         )
         self.feed_data = _make_feed_data()
-        self.feed_data.entries = [{"link": self.post.url, "title": "Known post", "authors": []}]
-        self.patched_config = {"FETCH_ORIGINAL_CONTENT": True, "FETCH_CONTENT_DELAY": 0}
+        self.feed_data.entries = [make_entry(link=self.post.url, title="Known post")]
 
     def test_retries_posts_missing_original_content_even_without_new_posts(self):
         with (
-            patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=self.feed_data),
-            patch("planet.management.commands.planet_update_all_feeds.PLANET_CONFIG", self.patched_config),
-            patch("planet.models.fetch_post_content", return_value="<p>retried</p>") as mock_fetch,
+            mock_parse_feed("planet_update_all_feeds", self.feed_data),
+            mock_content_archiving("planet_update_all_feeds", fetched="<p>retried</p>") as mock_fetch,
         ):
             call_command("planet_update_all_feeds")
 
@@ -254,7 +246,7 @@ class AddFeedCommandTestCase(TestCase):
         feed_data.href = url
         feed_data.feed["id"] = "urn:something:different"
 
-        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_add_feed", feed_data):
             call_command("planet_add_feed", url)
             self.assertEqual(Feed.objects.count(), 1)
 
@@ -274,9 +266,9 @@ class AddFeedCommandTestCase(TestCase):
         PostFactory(feed=existing_feed, url=existing_url, guid=md5_hash(existing_url))
 
         feed_data = _make_feed_data()
-        feed_data.entries = [{"link": existing_url, "title": "Duplicate Post", "authors": []}]
+        feed_data.entries = [make_entry(link=existing_url, title="Duplicate Post")]
 
-        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_add_feed", feed_data):
             call_command("planet_add_feed", "https://example.com/feed.xml")
 
         self.assertEqual(Post.objects.count(), 1)
@@ -285,11 +277,11 @@ class AddFeedCommandTestCase(TestCase):
         """Entries with no link are skipped (create_with_authors returns None); valid ones are created."""
         feed_data = _make_feed_data()
         feed_data.entries = [
-            {"link": "", "title": "No URL entry", "authors": []},
-            {"link": "https://example.com/valid", "title": "Valid Post", "authors": []},
+            make_entry(link="", title="No URL entry"),
+            make_entry(link="https://example.com/valid", title="Valid Post"),
         ]
 
-        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_add_feed", feed_data):
             call_command("planet_add_feed", "https://example.com/feed.xml")
 
         self.assertEqual(Post.objects.count(), 1)
@@ -298,14 +290,10 @@ class AddFeedCommandTestCase(TestCase):
     def test_add_feed_fetches_original_content_when_enabled(self):
         """With FETCH_ORIGINAL_CONTENT enabled, planet_add_feed archives content for the new posts."""
         feed_data = _make_feed_data()
-        feed_data.entries = [{"link": "https://example.com/new", "title": "New Post", "authors": []}]
-        patched_config = {"FETCH_ORIGINAL_CONTENT": True, "FETCH_CONTENT_DELAY": 0}
-
+        feed_data.entries = [make_entry(link="https://example.com/new", title="New Post")]
         with (
-            patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data),
-            patch("planet.management.commands.planet_add_feed.PLANET_CONFIG", patched_config),
-            patch("planet.managers.PLANET_CONFIG", patched_config),
-            patch("planet.models.fetch_post_content", return_value="<p>archived</p>") as mock_fetch,
+            mock_parse_feed("planet_add_feed", feed_data),
+            mock_content_archiving("planet_add_feed", fetched="<p>archived</p>") as mock_fetch,
         ):
             call_command("planet_add_feed", "https://example.com/feed.xml")
 
@@ -319,14 +307,14 @@ class AddFeedUnreachableUrlTest(TestCase):
     def test_raises_command_error_mentioning_the_url(self):
         url = "https://example.invalid/feed.xml"
         feed_data = _make_unreachable_feed_data()
-        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_add_feed", feed_data):
             with self.assertRaises(CommandError) as ctx:
                 call_command("planet_add_feed", url)
         self.assertIn(url, str(ctx.exception))
 
     def test_creates_nothing(self):
         feed_data = _make_unreachable_feed_data()
-        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_add_feed", feed_data):
             with self.assertRaises(CommandError):
                 call_command("planet_add_feed", "https://example.invalid/feed.xml")
         self.assertFalse(Blog.objects.exists())
@@ -334,7 +322,7 @@ class AddFeedUnreachableUrlTest(TestCase):
         self.assertFalse(Post.objects.exists())
 
     def test_parse_feed_exception_still_raises_command_error(self):
-        with patch("planet.management.commands.planet_add_feed.parse_feed", side_effect=OSError("boom")):
+        with mock_parse_feed("planet_add_feed", side_effect=OSError("boom")):
             with self.assertRaises(CommandError):
                 call_command("planet_add_feed", "https://example.com/feed.xml")
 
@@ -349,14 +337,14 @@ class AddFeedNonFeedUrlTest(TestCase):
     def test_raises_command_error_mentioning_the_url(self):
         url = "https://example.com/not-a-feed.html"
         feed_data = _make_bozo_feed_data(href=url)
-        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_add_feed", feed_data):
             with self.assertRaises(CommandError) as ctx:
                 call_command("planet_add_feed", url)
         self.assertIn(url, str(ctx.exception))
 
     def test_creates_no_blog_feed_or_post(self):
         feed_data = _make_bozo_feed_data()
-        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+        with mock_parse_feed("planet_add_feed", feed_data):
             with self.assertRaises(CommandError):
                 call_command("planet_add_feed", "https://example.com/not-a-feed.html")
         self.assertFalse(Blog.objects.exists())
@@ -366,15 +354,15 @@ class AddFeedNonFeedUrlTest(TestCase):
     def test_bozo_with_entries_is_still_imported(self):
         """Feeds with recoverable markup errors are common; entries mean usable data."""
         feed_data = _make_bozo_feed_data()
-        feed_data.entries = [{"link": "https://example.com/post", "title": "Post", "authors": []}]
-        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+        feed_data.entries = [make_entry(title="Post")]
+        with mock_parse_feed("planet_add_feed", feed_data):
             call_command("planet_add_feed", "https://example.com/feed.xml")
         self.assertEqual(Post.objects.count(), 1)
 
     def test_valid_feed_without_bozo_is_unaffected(self):
         feed_data = _make_feed_data(title="Real Feed")
-        feed_data.entries = [{"link": "https://example.com/post", "title": "Post", "authors": []}]
-        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+        feed_data.entries = [make_entry(title="Post")]
+        with mock_parse_feed("planet_add_feed", feed_data):
             call_command("planet_add_feed", "https://example.com/feed.xml")
         self.assertEqual(Feed.objects.count(), 1)
         self.assertEqual(Post.objects.count(), 1)
