@@ -58,6 +58,20 @@ def _make_entry_data(link="", title="", authors=None, author=""):
     return MockEntryData()
 
 
+def mock_http_response(body=b"", charset="utf-8"):
+    """Mock the urlopen() context-manager response for fetch_post_content().
+
+    ``charset=None`` models a response without a Content-Type charset, which
+    makes the fetcher fall back to utf-8.
+    """
+    response = MagicMock()
+    response.read.return_value = body if isinstance(body, bytes) else body.encode("utf-8")
+    response.headers.get_content_charset.return_value = charset
+    response.__enter__.return_value = response
+    response.__exit__.return_value = False
+    return response
+
+
 def make_entry(link="", title="", authors=None, **extra):
     """A plain-dict feedparser entry, as the management commands consume them.
 

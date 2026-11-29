@@ -1,12 +1,12 @@
 import hashlib
 import time
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from planet.utils import fetch_post_content, md5_hash, normalize_language, parse_feed, to_datetime
-from tests.mocks import _make_feed_data
+from tests.mocks import _make_feed_data, mock_http_response
 
 
 class ParseFeedTest(TestCase):
@@ -54,16 +54,20 @@ class FetchPostContentTest(TestCase):
     @patch("planet.utils.urllib.request.urlopen")
     @patch("planet.utils.urllib.request.Request")
     def test_success_returns_summary(self, mock_request, mock_urlopen):
-        html = b"<html><body><p>Hello world</p></body></html>"
-        mock_resp = MagicMock()
-        mock_resp.read.return_value = html
-        mock_resp.headers.get_content_charset.return_value = "utf-8"
-        mock_resp.__enter__ = lambda s: s
-        mock_resp.__exit__ = MagicMock(return_value=False)
-        mock_urlopen.return_value = mock_resp
+        mock_urlopen.return_value = mock_http_response("<html><body><p>Hello world</p></body></html>")
 
         result = fetch_post_content("https://example.com/post")
         self.assertIsNotNone(result)
+        self.assertIn("Hello world", result)
+
+    @patch("planet.utils.urllib.request.urlopen")
+    @patch("planet.utils.urllib.request.Request")
+    def test_missing_charset_falls_back_to_utf8(self, mock_request, mock_urlopen):
+        mock_urlopen.return_value = mock_http_response("<html><body><p>Café crème</p></body></html>", charset=None)
+
+        result = fetch_post_content("https://example.com/post")
+        self.assertIsNotNone(result)
+        self.assertIn("Café crème", result)
 
     @patch("planet.utils.urllib.request.urlopen", side_effect=OSError("timeout"))
     @patch("planet.utils.urllib.request.Request")
