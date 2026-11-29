@@ -1,5 +1,5 @@
 from django.template import RequestContext, Template
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 
 from .factories import AuthorFactory, FeedFactory, FeedWithPostsFactory, PostAuthorDataFactory, PostFactory
 
@@ -195,3 +195,42 @@ class PostTitleEscapingTest(TestCase):
         post = PostFactory(title="Release notes & what's new")
         response = self.client.get(post.get_absolute_url())
         self.assertInHTML("<h1>Release notes &amp; what&#x27;s new</h1>", response.content.decode())
+
+
+class InvalidPageTest(TestCase):
+    """An out-of-range ?page= used to render an empty list with HTTP 200 (a soft 404)."""
+
+    def setUp(self):
+        self.feed = FeedWithPostsFactory(posts__size=12)  # two pages of 10
+
+    @override_settings(PAGINATION_INVALID_PAGE_RAISES_404=True)
+    def test_out_of_range_page_returns_404_when_configured(self):
+        response = self.client.get("/posts/?page=999")
+        self.assertEqual(response.status_code, 404)
+
+    def test_non_integer_page_falls_back_to_the_first_page(self):
+        """The middleware coerces a non-numeric ?page= to 1, so it is never invalid."""
+        response = self.client.get("/posts/?page=abc")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "?page=2")
+
+    @override_settings(PAGINATION_INVALID_PAGE_RAISES_404=True)
+    def test_valid_pages_are_unaffected(self):
+        for page in (1, 2):
+            with self.subTest(page=page):
+                response = self.client.get(f"/posts/?page={page}")
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "[Archived Version]", count=10 if page == 1 else 2)
+
+    @override_settings(PAGINATION_INVALID_PAGE_RAISES_404=True)
+    def test_detail_views_also_reject_invalid_pages(self):
+        for url in (self.feed.blog.get_absolute_url(), self.feed.get_absolute_url()):
+            with self.subTest(url=url):
+                response = self.client.get(url, {"page": 999})
+                self.assertEqual(response.status_code, 404)
+
+    def test_default_behaviour_is_left_to_the_project(self):
+        """planet does not flip the dependency's default behind the project's back."""
+        response = self.client.get("/posts/?page=999")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "[Archived Version]")

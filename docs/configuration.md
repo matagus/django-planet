@@ -60,6 +60,36 @@ PLANET = {
 
     Seconds to wait between content fetches. Set this to a positive value (e.g., `1`) to be polite to origin servers.
 
+## Pagination Settings
+
+Pagination is provided by `django-pagination-py3`, which reads its own settings
+(not part of the `PLANET` dict):
+
+```python
+PAGINATION_DEFAULT_PAGINATION = 20   # items per page when {% autopaginate %} has no count
+PAGINATION_DEFAULT_WINDOW = 4        # page links shown around the current page
+PAGINATION_INVALID_PAGE_RAISES_404 = True
+```
+
+`PAGINATION_INVALID_PAGE_RAISES_404`
+:   **Type:** `bool`
+    **Default:** `False` (the dependency's default)
+
+    By default an out-of-range `?page=999` renders an **empty list with HTTP 200**.
+    For a public aggregator that is a soft 404: search engines index a blank page
+    at a real URL. Set this to `True` to return a proper `404` instead.
+
+    !!! note
+
+        A non-numeric `?page=abc` is coerced to page 1 by the pagination middleware,
+        so it always renders the first page rather than raising.
+
+!!! tip "Recommended for public sites"
+
+    ```python
+    PAGINATION_INVALID_PAGE_RAISES_404 = True
+    ```
+
 ## Post Filter Backends
 
 By default, all feed entries are saved. You can configure a post filter backend to accept only relevant posts before they are stored.

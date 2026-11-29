@@ -231,6 +231,10 @@ page links out of the box. This requires `planet` before `pagination` in
 To customize it, place your own `pagination/pagination.html` in your project's
 template directory (loaded before `APP_DIRS`).
 
+Out-of-range pages render an empty list with HTTP 200 unless you set
+`PAGINATION_INVALID_PAGE_RAISES_404 = True` — see
+[Pagination Settings](configuration.md#pagination-settings).
+
 ## Context Processor
 
 The `planet.context_processors.context` processor makes the following variables available in all templates:
