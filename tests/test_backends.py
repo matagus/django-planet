@@ -84,6 +84,41 @@ class KeywordFilterBackendTest(TestCase):
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0].title, "Python post")
 
+    def test_any_keyword_matching_accepts_the_entry(self):
+        backend = self._make_backend(["python", "django"])
+        entries = [make_entry(title="Django news"), make_entry(title="Rust news")]
+
+        result = backend.filter_entries(entries, self.feed)
+
+        self.assertEqual(result, entries[:1])
+
+    def test_entry_without_title_or_summary_attributes_is_rejected(self):
+        """feedparser entries may lack either field; getattr defaults must keep the filter from raising."""
+        backend = self._make_backend(["python"])
+        entry = SimpleNamespace(link="http://example.com/post")  # no title, no summary
+
+        with self.assertLogs("planet.backends.keyword", level="INFO"):
+            result = backend.filter_entries([entry], self.feed)
+
+        self.assertEqual(result, [])
+
+    def test_entry_with_only_a_summary_still_matches(self):
+        backend = self._make_backend(["python"])
+        entry = SimpleNamespace(summary="All about Python", link="http://example.com/post")  # no title
+
+        result = backend.filter_entries([entry], self.feed)
+
+        self.assertEqual(result, [entry])
+
+    def test_generator_input_returns_a_list(self):
+        backend = self._make_backend(["python"])
+        entries = (make_entry(title=t) for t in ("Python post", "Java post"))
+
+        result = backend.filter_entries(entries, self.feed)
+
+        self.assertIsInstance(result, list)
+        self.assertEqual([e.title for e in result], ["Python post"])
+
 
 class GetPostFilterBackendTest(TestCase):
     def test_loads_default_accept_all(self):
