@@ -1,8 +1,11 @@
+import hashlib
+import time
 from unittest.mock import MagicMock, patch
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 
-from planet.utils import fetch_post_content, normalize_language, parse_feed
+from planet.utils import fetch_post_content, md5_hash, normalize_language, parse_feed, to_datetime
 
 
 class ParseFeedTest(TestCase):
@@ -83,3 +86,35 @@ class NormalizeLanguageTest(TestCase):
 
     def test_plain_language_unchanged(self):
         self.assertEqual(normalize_language("es"), "es")
+
+
+class ToDatetimeTest(SimpleTestCase):
+    """feedparser hands us time.struct_time values; invalid ones must not raise."""
+
+    def test_valid_struct_becomes_an_aware_datetime(self):
+        now = timezone.now().replace(microsecond=0)
+        # mktime() reads the struct as local time, so build it with localtime().
+        struct = time.localtime(now.timestamp())
+
+        result = to_datetime(struct)
+
+        self.assertEqual(result, now)
+        self.assertTrue(timezone.is_aware(result))
+
+    def test_none_returns_none(self):
+        self.assertIsNone(to_datetime(None))
+
+    def test_invalid_struct_returns_none(self):
+        self.assertIsNone(to_datetime("not a time struct"))
+
+
+class Md5HashTest(SimpleTestCase):
+    def test_matches_md5_of_the_utf8_bytes(self):
+        url = "https://example.com/café/feed.xml"
+
+        self.assertEqual(md5_hash(url), hashlib.md5(url.encode("utf-8")).hexdigest())
+
+    def test_is_stable_for_the_same_input(self):
+        url = "https://example.com/feed.xml"
+
+        self.assertEqual(md5_hash(url), md5_hash(url))
