@@ -4,7 +4,7 @@ from django.test import TestCase
 
 from planet.models import Blog, Feed
 
-from .factories import AuthorFactory, BlogFactory, FeedFactory, PostFactory
+from .factories import AuthorFactory, BlogFactory, FeedFactory, PostAuthorDataFactory, PostFactory
 from .mocks import _make_feed_data
 
 
@@ -48,6 +48,17 @@ class StrTestCase(TestCase):
         author = AuthorFactory(name="Ada Lovelace", email="ada@example.com")
 
         self.assertEqual(str(author), "Ada Lovelace (ada@example.com)")
+
+    def test_post_author_data_shows_author_role_and_post_title(self):
+        # Direct test: admin changelists only render __str__ on Django >= 5.0,
+        # so relying on admin tests leaves this uncovered on 4.2.
+        author = AuthorFactory(name="Ada Lovelace")
+        post = PostFactory(title="My Post")
+
+        for is_contributor, role in ((False, "Author"), (True, "Contributor")):
+            with self.subTest(is_contributor=is_contributor):
+                data = PostAuthorDataFactory(post=post, author=author, is_contributor=is_contributor)
+                self.assertEqual(str(data), f"Ada Lovelace ({role} - My Post)")
 
 
 class FeedMarkCheckedTestCase(TestCase):

@@ -7,7 +7,24 @@ on:
   pull_request:
     branches:
       - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Run pre-commit hooks
+        run: |
+          python -m pip install pre-commit
+          pre-commit run --all-files --show-diff-on-failure
   catalogues:
     runs-on: ubuntu-latest
     steps:
@@ -16,12 +33,38 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+      - name: Install gettext tools
+        run: sudo apt-get update && sudo apt-get install -y gettext
+      - name: Install project dependencies for catalogue checks
+        run: python -m pip install -e .
       - name: Check translation catalogues are complete (no empty or fuzzy entries)
         run: python scripts/check_catalogues.py
+      - name: Check catalogues cover all translatable strings (makemessages freshness)
+        run: python scripts/check_catalogue_freshness.py
+      - name: Check compiled catalogues (.mo) are in sync with .po sources
+        run: |
+          for po in planet/locale/*/LC_MESSAGES/*.po; do
+            mo="${po%.po}.mo"
+            msgfmt --check -o /tmp/fresh.mo "$po"
+            cmp /tmp/fresh.mo "$mo" || { echo "::error::$mo is stale; run compilemessages and commit"; exit 1; }
+          done
+  migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install dependencies
+        run: python -m pip install --upgrade hatch
+      - name: Check for model changes without migrations
+        run: hatch run test.py3.13-6.1:python -m django makemigrations planet --check --dry-run --settings tests.settings
   test:
     strategy:
-      max-parallel: 2
-      fail-fast: true
+      fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         django-version: ["4.2", "5.0", "5.1", "5.2", "6.0", "6.1"]
@@ -70,6 +113,8 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
       - name: Install dependencies
         run: |
           python -m pip install --upgrade hatch

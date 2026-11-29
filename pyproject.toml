@@ -131,7 +131,7 @@ dependencies = ["coverage[toml]", "django~={matrix:django}.0", "factory_boy"]
 [tool.hatch.envs.test.scripts]
 test = "python -m django test --settings tests.settings {args}"
 test-cov = "coverage run -m django test --settings tests.settings {args}"
-cov-report = ["coverage json", "coverage report"]
+cov-report = ["coverage json", "coverage report --fail-under=100"]
 cov = ["test-cov", "cov-report"]
 
 [tool.ruff]
