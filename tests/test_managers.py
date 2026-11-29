@@ -392,8 +392,10 @@ class PostFetchOriginalContentTestCase(TestCase):
     def test_model_method_stores_none_when_fetch_fails(self):
         post = PostFactory()
 
-        with patch("planet.models.fetch_post_content", return_value=None):
+        with patch("planet.models.fetch_post_content", return_value=None) as mock_fetch:
             self.assertIsNone(post.fetch_original_content())
+
+        mock_fetch.assert_called_once_with(post.url)
 
         post.refresh_from_db()
         self.assertIsNone(post.original_content)

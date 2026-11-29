@@ -181,7 +181,7 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         ):
             call_command("planet_update_all_feeds")
 
-        self.assertEqual(mock_fetch.call_count, Post.objects.count())
+        self.assertEqual(mock_fetch.call_args_list, [call(entry_url)])
         self.assertEqual(Post.objects.filter(original_content="<p>content</p>").count(), Post.objects.count())
 
 
@@ -258,10 +258,11 @@ class FetchPostContentCommandTest(TestCase):
     def test_reports_processed_and_total_counts(self):
         PostFactory.create_batch(size=2)
 
-        with patch("planet.models.fetch_post_content", return_value="x"):
+        with patch("planet.models.fetch_post_content", return_value="x") as mock_fetch:
             out = StringIO()
             call_command("planet_fetch_post_content", limit=1, stdout=out)
 
+        mock_fetch.assert_called_once()  # limit=1 must fetch exactly one post
         self.assertIn("Done: fetched content for 1/1 posts.", out.getvalue())
 
     def test_sleeps_between_requests_when_delay_set(self):
