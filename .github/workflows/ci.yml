@@ -115,6 +115,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: pyproject.toml
+      - name: Install lxml build dependencies
+        # lxml ships no cp315 wheels yet, so readability-lxml pulls a source
+        # build that needs the libxml2/libxslt headers.
+        run: sudo apt-get update && sudo apt-get install -y libxml2-dev libxslt1-dev
       - name: Install dependencies
         run: |
           python -m pip install --upgrade hatch
