@@ -33,8 +33,12 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+      - name: Install Django for catalogue checks
+        run: python -m pip install "Django>=4.2"
       - name: Check translation catalogues are complete (no empty or fuzzy entries)
         run: python scripts/check_catalogues.py
+      - name: Check catalogues cover all translatable strings (makemessages freshness)
+        run: python scripts/check_catalogue_freshness.py
       - name: Check compiled catalogues (.mo) are in sync with .po sources
         run: |
           for po in planet/locale/*/LC_MESSAGES/*.po; do
