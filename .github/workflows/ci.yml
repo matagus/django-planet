@@ -23,6 +23,13 @@ jobs:
           python-version: "3.13"
       - name: Check translation catalogues are complete (no empty or fuzzy entries)
         run: python scripts/check_catalogues.py
+      - name: Check compiled catalogues (.mo) are in sync with .po sources
+        run: |
+          for po in planet/locale/*/LC_MESSAGES/*.po; do
+            mo="${po%.po}.mo"
+            msgfmt --check -o /tmp/fresh.mo "$po"
+            cmp /tmp/fresh.mo "$mo" || { echo "::error::$mo is stale; run compilemessages and commit"; exit 1; }
+          done
   migrations:
     runs-on: ubuntu-latest
     steps:
