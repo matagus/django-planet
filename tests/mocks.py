@@ -58,6 +58,16 @@ def _make_entry_data(link="", title="", authors=None, author=""):
     return MockEntryData()
 
 
+def make_entry(link="", title="", authors=None, **extra):
+    """A plain-dict feedparser entry, as the management commands consume them.
+
+    The commands read entries with ``.get()`` only, so a dict is enough;
+    ``_make_entry_data()`` models the attribute-access paths of the managers
+    instead. Extra keys (e.g. ``summary``, ``published_parsed``) pass through.
+    """
+    return {"link": link, "title": title, "authors": authors if authors is not None else [], **extra}
+
+
 def _make_unreachable_feed_data(exception=None):
     """Mock the feedparser result of a fetch that never reached the server.
 

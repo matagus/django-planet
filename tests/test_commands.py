@@ -9,7 +9,7 @@ from django.utils import timezone
 from planet.models import Blog, Feed, Post
 from planet.utils import md5_hash
 from tests.factories import FeedFactory, PostFactory
-from tests.mocks import _make_bozo_feed_data, _make_feed_data, _make_unreachable_feed_data
+from tests.mocks import _make_bozo_feed_data, _make_feed_data, _make_unreachable_feed_data, make_entry
 
 
 class UpdateAllFeedsMetadataTest(TestCase):
@@ -80,7 +80,7 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         """Entries that have no 'link' should be silently skipped."""
         feed = FeedFactory(last_checked=timezone.now())
         feed_data = _make_feed_data()
-        feed_data.entries = [{"title": "No URL entry", "link": ""}]
+        feed_data.entries = [make_entry(link="", title="No URL entry")]
 
         with patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data):
             call_command("planet_update_all_feeds")
@@ -95,7 +95,7 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         existing_feed = FeedFactory(is_active=False)
         PostFactory(feed=existing_feed, url=existing_url, guid=md5_hash(existing_url))
         feed_data = _make_feed_data()
-        feed_data.entries = [{"link": existing_url, "title": "Duplicate Post", "authors": []}]
+        feed_data.entries = [make_entry(link=existing_url, title="Duplicate Post")]
 
         with patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data):
             call_command("planet_update_all_feeds")
@@ -111,9 +111,9 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         PostFactory(feed=FeedFactory(is_active=False), url=existing_url, guid=md5_hash(existing_url))
         feed_data = _make_feed_data()
         feed_data.entries = [
-            {"link": "", "title": "No URL entry", "authors": []},
-            {"link": existing_url, "title": "Duplicate Post", "authors": []},
-            {"link": "https://example.com/valid", "title": "Valid Post", "authors": []},
+            make_entry(link="", title="No URL entry"),
+            make_entry(link=existing_url, title="Duplicate Post"),
+            make_entry(link="https://example.com/valid", title="Valid Post"),
         ]
 
         with patch("planet.management.commands.planet_update_all_feeds.parse_feed", return_value=feed_data):
@@ -130,15 +130,14 @@ class UpdateAllFeedsErrorHandlingTest(TestCase):
         entry_url = "https://example.com/new-post"
         feed_data = _make_feed_data()
         feed_data.entries = [
-            {
-                "link": entry_url,
-                "title": "New Post",
-                "summary": "content",
-                "published_parsed": None,
-                "tags": [],
-                "authors": [],
-                "author_detail": None,
-            }
+            make_entry(
+                link=entry_url,
+                title="New Post",
+                summary="content",
+                published_parsed=None,
+                tags=[],
+                author_detail=None,
+            )
         ]
 
         patched_config = {"FETCH_ORIGINAL_CONTENT": True, "FETCH_CONTENT_DELAY": 0}
@@ -161,7 +160,7 @@ class UpdateAllFeedsRetryArchivingTest(TestCase):
             feed=self.feed, url="https://example.com/known", guid=md5_hash("https://example.com/known")
         )
         self.feed_data = _make_feed_data()
-        self.feed_data.entries = [{"link": self.post.url, "title": "Known post", "authors": []}]
+        self.feed_data.entries = [make_entry(link=self.post.url, title="Known post")]
         self.patched_config = {"FETCH_ORIGINAL_CONTENT": True, "FETCH_CONTENT_DELAY": 0}
 
     def test_retries_posts_missing_original_content_even_without_new_posts(self):
@@ -274,7 +273,7 @@ class AddFeedCommandTestCase(TestCase):
         PostFactory(feed=existing_feed, url=existing_url, guid=md5_hash(existing_url))
 
         feed_data = _make_feed_data()
-        feed_data.entries = [{"link": existing_url, "title": "Duplicate Post", "authors": []}]
+        feed_data.entries = [make_entry(link=existing_url, title="Duplicate Post")]
 
         with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
             call_command("planet_add_feed", "https://example.com/feed.xml")
@@ -285,8 +284,8 @@ class AddFeedCommandTestCase(TestCase):
         """Entries with no link are skipped (create_with_authors returns None); valid ones are created."""
         feed_data = _make_feed_data()
         feed_data.entries = [
-            {"link": "", "title": "No URL entry", "authors": []},
-            {"link": "https://example.com/valid", "title": "Valid Post", "authors": []},
+            make_entry(link="", title="No URL entry"),
+            make_entry(link="https://example.com/valid", title="Valid Post"),
         ]
 
         with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
@@ -298,7 +297,7 @@ class AddFeedCommandTestCase(TestCase):
     def test_add_feed_fetches_original_content_when_enabled(self):
         """With FETCH_ORIGINAL_CONTENT enabled, planet_add_feed archives content for the new posts."""
         feed_data = _make_feed_data()
-        feed_data.entries = [{"link": "https://example.com/new", "title": "New Post", "authors": []}]
+        feed_data.entries = [make_entry(link="https://example.com/new", title="New Post")]
         patched_config = {"FETCH_ORIGINAL_CONTENT": True, "FETCH_CONTENT_DELAY": 0}
 
         with (
@@ -366,14 +365,14 @@ class AddFeedNonFeedUrlTest(TestCase):
     def test_bozo_with_entries_is_still_imported(self):
         """Feeds with recoverable markup errors are common; entries mean usable data."""
         feed_data = _make_bozo_feed_data()
-        feed_data.entries = [{"link": "https://example.com/post", "title": "Post", "authors": []}]
+        feed_data.entries = [make_entry(link="https://example.com/post", title="Post")]
         with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
             call_command("planet_add_feed", "https://example.com/feed.xml")
         self.assertEqual(Post.objects.count(), 1)
 
     def test_valid_feed_without_bozo_is_unaffected(self):
         feed_data = _make_feed_data(title="Real Feed")
-        feed_data.entries = [{"link": "https://example.com/post", "title": "Post", "authors": []}]
+        feed_data.entries = [make_entry(link="https://example.com/post", title="Post")]
         with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
             call_command("planet_add_feed", "https://example.com/feed.xml")
         self.assertEqual(Feed.objects.count(), 1)
