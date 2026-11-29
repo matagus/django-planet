@@ -1,8 +1,11 @@
+from urllib.parse import urlparse
+
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from planet.models import Post
 
-from .factories import DEFAULT_POSTS_PER_FEED, AuthorFactory, FeedWithPostsFactory
+from .factories import DEFAULT_POSTS_PER_FEED, AuthorFactory, FeedWithPostsFactory, PostFactory
 
 
 class FeedWithPostsFactoryTest(TestCase):
@@ -27,3 +30,28 @@ class FeedWithPostsFactoryTest(TestCase):
 
         self.assertIsNone(feed.pk)
         self.assertEqual(Post.objects.count(), 0)
+
+
+class PostFactoryTest(TestCase):
+    def test_url_is_a_valid_http_url(self):
+        """The old default embedded the blog URL inside the path ('post-http://…'), which is not a usable URL."""
+        post = PostFactory()
+
+        parsed = urlparse(post.url)
+        self.assertIn(parsed.scheme, ("http", "https"))
+        self.assertTrue(parsed.netloc)
+        self.assertNotIn("://", parsed.path)
+        post.full_clean(exclude=["guid", "date_published"])  # URLField validation must accept it
+
+    def test_urls_are_unique_across_posts(self):
+        posts = PostFactory.create_batch(size=3)
+
+        self.assertEqual(len({p.url for p in posts}), 3)
+
+    def test_malformed_url_fails_model_validation(self):
+        """Sanity check that full_clean() above can actually catch a bad URL."""
+        post = PostFactory.build(url="post-http://example.com/.html")
+
+        with self.assertRaises(ValidationError) as ctx:
+            post.full_clean(exclude=["guid", "date_published"])
+        self.assertIn("url", ctx.exception.message_dict)
