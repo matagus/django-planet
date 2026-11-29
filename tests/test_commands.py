@@ -8,7 +8,7 @@ from django.utils import timezone
 from planet.models import Author, Blog, Feed, Post, PostAuthorData
 from planet.utils import md5_hash
 from tests.factories import FeedFactory, PostFactory
-from tests.mocks import _make_feed_data, _make_unreachable_feed_data
+from tests.mocks import _make_bozo_feed_data, _make_feed_data, _make_unreachable_feed_data
 
 
 class CreateAuthorsForPostTest(TestCase):
@@ -312,3 +312,44 @@ class AddFeedUnreachableUrlTest(TestCase):
         with patch("planet.management.commands.planet_add_feed.parse_feed", side_effect=OSError("boom")):
             with self.assertRaises(CommandError):
                 call_command("planet_add_feed", "https://example.com/feed.xml")
+
+
+class AddFeedNonFeedUrlTest(TestCase):
+    """A URL that answers with something other than a feed must be rejected.
+
+    ``planet_update_all_feeds`` already skips bozo results with no entries;
+    ``planet_add_feed`` used to report success and store an empty junk feed.
+    """
+
+    def test_raises_command_error_mentioning_the_url(self):
+        url = "https://example.com/not-a-feed.html"
+        feed_data = _make_bozo_feed_data(href=url)
+        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+            with self.assertRaises(CommandError) as ctx:
+                call_command("planet_add_feed", url)
+        self.assertIn(url, str(ctx.exception))
+
+    def test_creates_no_blog_feed_or_post(self):
+        feed_data = _make_bozo_feed_data()
+        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+            with self.assertRaises(CommandError):
+                call_command("planet_add_feed", "https://example.com/not-a-feed.html")
+        self.assertFalse(Blog.objects.exists())
+        self.assertFalse(Feed.objects.exists())
+        self.assertFalse(Post.objects.exists())
+
+    def test_bozo_with_entries_is_still_imported(self):
+        """Feeds with recoverable markup errors are common; entries mean usable data."""
+        feed_data = _make_bozo_feed_data()
+        feed_data.entries = [{"link": "https://example.com/post", "title": "Post", "authors": []}]
+        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+            call_command("planet_add_feed", "https://example.com/feed.xml")
+        self.assertEqual(Post.objects.count(), 1)
+
+    def test_valid_feed_without_bozo_is_unaffected(self):
+        feed_data = _make_feed_data(title="Real Feed")
+        feed_data.entries = [{"link": "https://example.com/post", "title": "Post", "authors": []}]
+        with patch("planet.management.commands.planet_add_feed.parse_feed", return_value=feed_data):
+            call_command("planet_add_feed", "https://example.com/feed.xml")
+        self.assertEqual(Feed.objects.count(), 1)
+        self.assertEqual(Post.objects.count(), 1)
