@@ -1,3 +1,4 @@
+from io import StringIO
 from unittest.mock import MagicMock, call, patch
 
 from django.core.management import call_command
@@ -238,6 +239,48 @@ class FetchPostContentCommandTest(TestCase):
 
         self.assertEqual(mock_fetch.call_count, 2)
         self.assertEqual(Post.objects.for_feed(feed).filter(original_content="x").count(), 2)
+
+    def test_nonexistent_feed_id_processes_nothing(self):
+        PostFactory()  # a post that must not be touched
+
+        with patch("planet.models.fetch_post_content") as mock_fetch:
+            out = StringIO()
+            call_command("planet_fetch_post_content", feed=99999, stdout=out)
+
+        mock_fetch.assert_not_called()
+        self.assertIn("0/0", out.getvalue())
+
+    def test_empty_queue_is_a_noop_and_reports_zero(self):
+        PostFactory(original_content="<p>already archived</p>")
+
+        with patch("planet.models.fetch_post_content") as mock_fetch:
+            out = StringIO()
+            call_command("planet_fetch_post_content", stdout=out)
+
+        mock_fetch.assert_not_called()
+        self.assertIn("Done: fetched content for 0/0 posts.", out.getvalue())
+
+    def test_reports_processed_and_total_counts(self):
+        PostFactory.create_batch(size=2)
+
+        with patch("planet.models.fetch_post_content", return_value="x"):
+            out = StringIO()
+            call_command("planet_fetch_post_content", limit=1, stdout=out)
+
+        self.assertIn("Done: fetched content for 1/1 posts.", out.getvalue())
+
+    def test_sleeps_between_requests_when_delay_set(self):
+        PostFactory.create_batch(size=2)
+
+        with (
+            patch("planet.managers.PLANET_CONFIG", {"FETCH_CONTENT_DELAY": 3}),
+            patch("planet.models.fetch_post_content", return_value="x"),
+            patch("planet.managers.time.sleep") as mock_sleep,
+        ):
+            call_command("planet_fetch_post_content")
+
+        mock_sleep.assert_called_with(3)
+        self.assertEqual(mock_sleep.call_count, 2)
 
 
 class AddFeedCommandTestCase(TestCase):

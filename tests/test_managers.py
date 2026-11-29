@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, PropertyMock, patch
 from urllib.parse import urlparse
 
 from django.test import TestCase
+from django.utils import timezone
 
 from .factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
 from .mocks import _make_entry_data, _make_feed_data
@@ -431,3 +432,109 @@ class PostFetchOriginalContentTestCase(TestCase):
             self.assertEqual(Post.objects.none().fetch_original_content(), 0)
 
         mock_fetch.assert_not_called()
+
+
+class FeedQuerySetFiltersTestCase(TestCase):
+    """Direct tests for the chainable Feed queryset methods, the app's public API."""
+
+    def test_active_returns_only_active_feeds(self):
+        active = FeedFactory(is_active=True)
+        FeedFactory(is_active=False)
+
+        self.assertQuerySetEqual(Feed.objects.active(), [active])
+
+    def test_published_returns_only_checked_feeds(self):
+        published = FeedFactory(last_checked=timezone.now())
+        FeedFactory(last_checked=None)  # stub feed, never fetched
+
+        self.assertQuerySetEqual(Feed.objects.published(), [published])
+
+    def test_search_matches_title_case_insensitively(self):
+        django_feed = FeedFactory(title="Django Beats")
+        FeedFactory(title="Rust Weekly")
+
+        self.assertQuerySetEqual(Feed.objects.search("django"), [django_feed])
+        self.assertQuerySetEqual(Feed.objects.search("nonexistent"), [])
+
+    def test_for_author_deduplicates_feeds_with_multiple_posts(self):
+        author = AuthorFactory()
+        feed = FeedWithPostsFactory(posts__size=3, posts__authors=[author])
+        FeedWithPostsFactory(posts__size=1, posts__authors=[AuthorFactory()])  # another author's feed
+
+        # The join yields one row per post; distinct() must collapse them.
+        self.assertQuerySetEqual(Feed.objects.for_author(author), [feed])
+
+    def test_for_author_without_posts_is_empty(self):
+        self.assertQuerySetEqual(Feed.objects.for_author(AuthorFactory()), [])
+
+
+class BlogQuerySetFiltersTestCase(TestCase):
+    def test_for_author_deduplicates_blogs_with_multiple_posts(self):
+        author = AuthorFactory()
+        feed = FeedWithPostsFactory(posts__size=3, posts__authors=[author])
+        FeedWithPostsFactory(posts__size=1, posts__authors=[AuthorFactory()])  # another author's blog
+
+        self.assertQuerySetEqual(Blog.objects.for_author(author), [feed.blog])
+
+    def test_published_deduplicates_blogs_with_multiple_checked_feeds(self):
+        blog = BlogFactory()
+        FeedFactory(blog=blog, last_checked=timezone.now())
+        FeedFactory(blog=blog, last_checked=timezone.now())
+        FeedFactory(last_checked=None)  # unpublished blog
+
+        self.assertQuerySetEqual(Blog.objects.published(), [blog])
+
+    def test_search_matches_title_case_insensitively(self):
+        blog = BlogFactory(title="Django News")
+        BlogFactory(title="Rust Weekly")
+
+        self.assertQuerySetEqual(Blog.objects.search("DJANGO"), [blog])
+        self.assertQuerySetEqual(Blog.objects.search("nonexistent"), [])
+
+
+class AuthorQuerySetFiltersTestCase(TestCase):
+    def test_for_blog_deduplicates_authors_with_multiple_posts(self):
+        author = AuthorFactory()
+        feed = FeedWithPostsFactory(posts__size=3, posts__authors=[author])
+        PostFactory(authors=[AuthorFactory()])  # author of a different blog
+
+        self.assertQuerySetEqual(Author.objects.for_blog(feed.blog), [author])
+
+    def test_for_blog_without_posts_is_empty(self):
+        self.assertQuerySetEqual(Author.objects.for_blog(BlogFactory()), [])
+
+    def test_search_matches_name_case_insensitively(self):
+        ada = AuthorFactory(name="Ada Lovelace")
+        AuthorFactory(name="Grace Hopper")
+
+        self.assertQuerySetEqual(Author.objects.search("lovelace"), [ada])
+        self.assertQuerySetEqual(Author.objects.search("nonexistent"), [])
+
+
+class PostQuerySetFiltersTestCase(TestCase):
+    def test_for_blog_returns_only_posts_of_that_blog(self):
+        feed = FeedWithPostsFactory(posts__size=2)
+        PostFactory()  # post under a different blog
+
+        self.assertQuerySetEqual(
+            Post.objects.for_blog(feed.blog),
+            list(feed.post_set.all()),
+            ordered=False,
+        )
+
+    def test_search_matches_title_case_insensitively(self):
+        post = PostFactory(title="Release Notes")
+        PostFactory(title="Something Else")
+
+        self.assertQuerySetEqual(Post.objects.search("release"), [post])
+        self.assertQuerySetEqual(Post.objects.search("nonexistent"), [])
+
+    def test_with_relations_avoids_per_post_queries(self):
+        author = AuthorFactory()
+        FeedWithPostsFactory(posts__size=3, posts__authors=[author])
+
+        # One query for posts + feed + blog (select_related), one for authors (prefetch_related).
+        with self.assertNumQueries(2):
+            for post in Post.objects.with_relations():
+                str(post.feed.blog)
+                list(post.authors.all())
