@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
+from planet.settings import PLANET_CONFIG
 from planet.utils import fetch_post_content, md5_hash, normalize_language, parse_feed, to_datetime
 from tests.mocks import _make_feed_data, mock_http_response
 
@@ -59,6 +60,10 @@ class FetchPostContentTest(TestCase):
         result = fetch_post_content("https://example.com/post")
         self.assertIsNotNone(result)
         self.assertIn("Hello world", result)
+        mock_request.assert_called_once_with(
+            "https://example.com/post", headers={"User-Agent": PLANET_CONFIG["USER_AGENT"]}
+        )
+        mock_urlopen.assert_called_once_with(mock_request.return_value, timeout=10)
 
     @patch("planet.utils.urllib.request.urlopen")
     @patch("planet.utils.urllib.request.Request")
@@ -74,6 +79,7 @@ class FetchPostContentTest(TestCase):
     def test_exception_returns_none(self, mock_request, mock_urlopen):
         result = fetch_post_content("https://example.com/post")
         self.assertIsNone(result)
+        mock_urlopen.assert_called_once_with(mock_request.return_value, timeout=10)
 
 
 class NormalizeLanguageTest(SimpleTestCase):
