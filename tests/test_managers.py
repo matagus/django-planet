@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from tests.factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
 from tests.mocks import _make_entry_data, _make_feed_data
-from planet.models import Blog, Feed, Post, Author
+from planet.models import Author, Blog, Feed, Post, PostAuthorData
 from planet.utils import md5_hash
 
 
@@ -533,3 +533,31 @@ class PostQuerySetFiltersTestCase(TestCase):
             for post in Post.objects.with_relations():
                 str(post.feed.blog)
                 list(post.authors.all())
+
+
+class CreateAuthorsForPostTest(TestCase):
+    def test_creates_author_and_link(self):
+        post = PostFactory()
+        Post.objects.create_authors_for_post(post, [{"name": "Jane Doe"}])
+        self.assertEqual(PostAuthorData.objects.filter(post=post).count(), 1)
+        self.assertTrue(Author.objects.filter(name="Jane Doe").exists())
+
+    def test_skips_missing_name_key(self):
+        post = PostFactory()
+        Post.objects.create_authors_for_post(post, [{"email": "x@example.com"}])
+        self.assertEqual(PostAuthorData.objects.filter(post=post).count(), 0)
+
+    def test_skips_empty_name(self):
+        post = PostFactory()
+        Post.objects.create_authors_for_post(post, [{"name": "   "}])
+        self.assertEqual(PostAuthorData.objects.filter(post=post).count(), 0)
+
+    def test_handles_empty_authors_list(self):
+        post = PostFactory()
+        Post.objects.create_authors_for_post(post, [])
+        self.assertEqual(PostAuthorData.objects.filter(post=post).count(), 0)
+
+    def test_deduplicates_authors_via_get_or_create(self):
+        post = PostFactory()
+        Post.objects.create_authors_for_post(post, [{"name": "Alice"}, {"name": "Alice"}])
+        self.assertEqual(Author.objects.filter(name="Alice").count(), 1)
