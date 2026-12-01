@@ -114,7 +114,7 @@ PLANET = {
 
 When enabled, new posts will have their full content fetched automatically using `readability-lxml` to extract the article body. The result is stored in `Post.original_content` and displayed on the post detail page instead of the feed summary.
 
-If fetching fails for a post, a WARNING is logged and `original_content` remains `None` — the feed summary is shown as fallback.
+If fetching fails for a post, a WARNING is logged and `original_content` remains `None` — the feed summary is shown as fallback. Later `planet_update_all_feeds` runs retry those posts automatically; pass `--no-backfill` to restrict fetching to newly created posts only.
 
 ### Backfill Existing Posts
 
@@ -150,10 +150,16 @@ no-op and reports that the feed exists.
 ### planet_update_all_feeds
 
 ```
-python manage.py planet_update_all_feeds
+python manage.py planet_update_all_feeds [--no-backfill]
 ```
 
 Updates all active feeds. Fetches new posts, updates feed metadata (etag, last_checked), and creates new Post and Author entries as needed.
+
+| Argument | Description |
+|----------|-------------|
+| `--no-backfill` | When archiving is enabled, only fetch original content for posts created in this run; skip retrying older posts whose `original_content` is missing |
+
+Without the flag (and with `FETCH_ORIGINAL_CONTENT` enabled), every run also retries all posts still missing `original_content`. Use `--no-backfill` to avoid that, and backfill deliberately with `planet_fetch_post_content` instead.
 
 ### planet_fetch_post_content
 

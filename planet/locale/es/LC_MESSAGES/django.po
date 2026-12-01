@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-planet\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 23:16+0000\n"
+"POT-Creation-Date: 2026-12-01 02:37+0000\n"
 "PO-Revision-Date: 2026-11-29 00:00+0000\n"
 "Last-Translator: Matias Agustin Mendez <matagus@gmail.com>\n"
 "Language-Team: Spanish <es@li.org>\n"
@@ -98,6 +98,14 @@ msgstr "Número máximo de posts a procesar"
 #: management/commands/planet_update_all_feeds.py:16
 msgid "Update all active feeds"
 msgstr "Actualizar todos los feeds activos"
+
+#: management/commands/planet_update_all_feeds.py:22
+msgid ""
+"Only fetch original content for new posts; skip retrying older posts whose "
+"content is missing."
+msgstr ""
+"Obtener el contenido original solo de los posts nuevos; no reintentar los "
+"posts antiguos cuyo contenido falta."
 
 #: models.py:27
 msgid "title"
@@ -277,9 +285,9 @@ msgid ""
 "matagus/django-planet\" title=\"django-planet Powered\">django-planet</a> "
 "powered site"
 msgstr ""
-"Un sitio hecho con <a target=\"_blank\" class=\"text-success\" href=\"https://"
-"github.com/matagus/django-planet\" title=\"Hecho con django-planet\">django-"
-"planet</a>"
+"Un sitio hecho con <a target=\"_blank\" class=\"text-success\" "
+"href=\"https://github.com/matagus/django-planet\" title=\"Hecho con django-"
+"planet\">django-planet</a>"
 
 #: templates/planet/blogs/detail.html:34 templates/planet/blogs/list.html:30
 #: templates/planet/feeds/detail.html:43 templates/planet/feeds/list.html:32

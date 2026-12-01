@@ -205,6 +205,32 @@ class UpdateAllFeedsRetryArchivingTest(TestCase):
         self.post.refresh_from_db()
         self.assertEqual(self.post.original_content, "<p>retried</p>")
 
+    def test_no_backfill_skips_old_posts_without_new_posts(self):
+        with (
+            mock_parse_feed("planet_update_all_feeds", self.feed_data),
+            mock_content_archiving("planet_update_all_feeds") as mock_fetch,
+        ):
+            call_command("planet_update_all_feeds", "--no-backfill")
+
+        mock_fetch.assert_not_called()
+        self.post.refresh_from_db()
+        self.assertIsNone(self.post.original_content)
+
+    def test_no_backfill_still_fetches_new_posts(self):
+        new_url = "https://example.com/brand-new"
+        self.feed_data.entries.append(make_entry(link=new_url, title="Brand new post"))
+
+        with (
+            mock_parse_feed("planet_update_all_feeds", self.feed_data),
+            mock_content_archiving("planet_update_all_feeds") as mock_fetch,
+        ):
+            call_command("planet_update_all_feeds", "--no-backfill")
+
+        mock_fetch.assert_called_once_with(new_url)
+        self.post.refresh_from_db()
+        self.assertIsNone(self.post.original_content)
+        self.assertEqual(Post.objects.get(url=new_url).original_content, "<p>content</p>")
+
 
 class FetchPostContentCommandTest(TestCase):
     def test_backfills_only_posts_missing_original_content(self):
