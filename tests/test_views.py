@@ -1,4 +1,6 @@
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -125,6 +127,48 @@ class AuthorViewsTest(CanonicalURLAssertionsMixin, TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["author"], self.author)
+
+
+class ListViewsQueryCountTest(TestCase):
+    """The blog and author list pages must not issue one query per listed object."""
+
+    def setUp(self):
+        self.authors = AuthorFactory.create_batch(5)
+        for i, author in enumerate(self.authors):
+            FeedWithPostsFactory(
+                blog=BlogFactory(title=f"Blog-{i}"),
+                posts__size=2,
+                posts__authors=[author],
+                last_checked=timezone.now(),
+            )
+
+    def count_queries(self, url_name, params=None):
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(reverse(url_name), params or {})
+        self.assertEqual(response.status_code, 200)
+        return len(ctx.captured_queries)
+
+    def test_blog_list_query_count_does_not_grow_with_blogs(self):
+        baseline = self.count_queries("planet:blog-list")
+        FeedWithPostsFactory(blog=BlogFactory(title="Extra blog"), posts__size=1, last_checked=timezone.now())
+        self.assertEqual(self.count_queries("planet:blog-list"), baseline)
+
+    def test_author_list_query_count_does_not_grow_with_authors(self):
+        baseline = self.count_queries("planet:author-list")
+        FeedWithPostsFactory(posts__size=1, posts__authors=[AuthorFactory(name="Extra author")])
+        self.assertEqual(self.count_queries("planet:author-list"), baseline)
+
+    def test_blog_search_query_count_does_not_grow_with_blogs(self):
+        params = {"q": "Blog", "w": "blogs"}
+        baseline = self.count_queries("planet:search", params)
+        FeedWithPostsFactory(blog=BlogFactory(title="Blog-extra"), posts__size=1, last_checked=timezone.now())
+        self.assertEqual(self.count_queries("planet:search", params), baseline)
+
+    def test_author_search_query_count_does_not_grow_with_authors(self):
+        params = {"q": "Author", "w": "authors"}
+        baseline = self.count_queries("planet:search", params)
+        FeedWithPostsFactory(posts__size=1, posts__authors=[AuthorFactory(name="Author-extra")])
+        self.assertEqual(self.count_queries("planet:search", params), baseline)
 
 
 class IndexViewTest(TestCase):

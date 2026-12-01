@@ -2,6 +2,7 @@ from django.template import Context, Template
 from django.test import TestCase
 from django.utils import timezone
 
+from planet.models import Author
 from tests.factories import AuthorFactory, BlogFactory, FeedFactory, FeedWithPostsFactory, PostFactory
 
 
@@ -208,6 +209,14 @@ class BlogsForAuthorTagTest(TestCase):
         other_feed = FeedWithPostsFactory(posts__size=1, posts__authors=[AuthorFactory()])
 
         self.assertNotIn(str(other_feed.blog), self.render_tag(author))
+
+    def test_uses_prefetched_blogs_without_extra_queries(self):
+        author = AuthorFactory()
+        feed = FeedWithPostsFactory(posts__size=3, posts__authors=[author])
+        author = Author.objects.prefetch_related("post_set__feed__blog").get(pk=author.pk)
+
+        with self.assertNumQueries(0):
+            self.assertEqual(self.render_tag(author), str(feed.blog))
 
 
 class PostTitlesTagTest(TestCase):

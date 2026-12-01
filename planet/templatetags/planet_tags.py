@@ -27,6 +27,11 @@ def get_authors_for_blog(blog):
 
 @register.simple_tag
 def blogs_for_author(author):
+    # When author_list() prefetched the post -> feed -> blog chain, collect the
+    # blogs from the cached relations instead of issuing a query per author.
+    if hasattr(author, "_prefetched_objects_cache") and "post" in author._prefetched_objects_cache:
+        blogs = {post.feed.blog for post in author.post_set.all()}
+        return sorted(blogs, key=lambda blog: (blog.title, blog.url))
     return Blog.objects.for_author(author)
 
 

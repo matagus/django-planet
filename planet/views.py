@@ -17,6 +17,8 @@ def blog_list(request, query=None):
     else:
         blogs_list = Blog.objects.search(query)
 
+    blogs_list = blogs_list.prefetch_related("feed_set")
+
     return render(request, "planet/blogs/list.html", {"blogs_list": blogs_list})
 
 
@@ -56,6 +58,10 @@ def author_list(request, query=None):
         authors = Author.objects.search(query)
     else:
         authors = Author.objects.all()
+
+    # Warm the post -> feed -> blog chain so blogs_for_author() can collect
+    # each author's blogs without issuing a query per author.
+    authors = authors.prefetch_related("post_set__feed__blog")
 
     return render(request, "planet/authors/list.html", {"authors_list": authors})
 
